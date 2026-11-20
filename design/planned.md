@@ -22,6 +22,7 @@ Replacing the binary is [`knit update self`](#knit-update-self).
   version selection, rollback — all `update self`. Everything the manifest
   carries beyond `version` / `notes_url` exists for `update self` and is
   written by the release job.
+- add a config option (global and in repo config) to disable the update check
 - **Static manifest fetched at runtime; only its URL is baked in.** A string
   constant has zero AOT / single-file cost — nothing native, nothing bundled.
 - **Manifest shape** — both channels, per-RID assets for `update self`; this
