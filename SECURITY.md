@@ -20,10 +20,10 @@ There is no guaranteed support or fix timeline.
     another site can't send without a CORS preflight the API never grants.
   - `--host <ip>` widens the bind for a container or dev box. Then **anyone who
     can reach the port can edit the repo**. Knit warns when you do this.
-- **Repo content is treated as untrusted:** rendered markdown is sanitized,
-  Mermaid diagrams render in strict mode, a Content-Security-Policy stops
-  injected script from running, and file endpoints can't reach outside the
-  Knit root.
+- **Repo content is treated as untrusted:** rendered markdown is sanitized
+  (no script, styles or forms), Mermaid diagrams render in strict mode, a
+  Content-Security-Policy stops injected script from running and forms from
+  posting elsewhere, and file endpoints can't reach outside the Knit root.
 
 ## Running Knit in a repo you don't trust
 

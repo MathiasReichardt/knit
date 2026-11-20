@@ -114,6 +114,8 @@ public class RequestOriginGuardTests : IDisposable
             var ok = await http.GetAsync("/api/version");
             Assert.Equal(HttpStatusCode.OK, ok.StatusCode);
             Assert.Equal(WebApiBuilder.ContentSecurityPolicy, ok.Headers.GetValues("Content-Security-Policy").Single());
+            Assert.Contains("form-action 'self'", WebApiBuilder.ContentSecurityPolicy);
+            Assert.Equal("nosniff", ok.Headers.GetValues("X-Content-Type-Options").Single());
 
             using var rebound = new HttpRequestMessage(HttpMethod.Get, "/api/version");
             rebound.Headers.Host = $"evil.example:{port}";

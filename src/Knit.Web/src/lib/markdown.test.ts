@@ -73,6 +73,24 @@ describe('renderMarkdown — kbRef code-span linkifier', () => {
   })
 })
 
+describe('renderMarkdown — untrusted markup', () => {
+  it('drops style blocks and style attributes', () => {
+    const html = renderMarkdown('<style>body{display:none}</style>\n\n<p style="position:fixed">x</p>')
+    expect(html).not.toContain('<style')
+    expect(html).not.toContain('style=')
+    expect(html).toContain('x')
+  })
+
+  it('drops forms and their controls but keeps task checkboxes', () => {
+    const html = renderMarkdown(
+      '<form action="https://evil.example"><input formaction="https://evil.example">' +
+        '<textarea></textarea><select></select></form>\n\n- [ ] task',
+    )
+    expect(html).not.toMatch(/<form|<textarea|<select|formaction/)
+    expect(html).toContain('type="checkbox"')
+  })
+})
+
 describe('renderMarkdown — task-list checkboxes', () => {
   it('emits enabled, tagged checkboxes (not the default disabled style)', () => {
     const html = renderMarkdown('- [ ] todo\n- [x] done')

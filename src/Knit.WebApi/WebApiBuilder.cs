@@ -73,17 +73,19 @@ public static class WebApiBuilder
     /// Second line behind the markdown / SVG sanitizers: injected markup that
     /// slips past them still cannot run script. Inline styles stay allowed —
     /// Mermaid emits a style block per diagram, React and CodeMirror set style
-    /// attributes. External https images are allowed in docs.
+    /// attributes. External https images are allowed in docs. Forms may only
+    /// post back to the API.
     /// </summary>
     public const string ContentSecurityPolicy =
         "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; " +
-        "img-src 'self' data: https:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'";
+        "img-src 'self' data: https:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
 
     public static void Configure(WebApplication app, WebApiOptions options)
     {
         app.Use(async (ctx, next) =>
         {
             ctx.Response.Headers.ContentSecurityPolicy = ContentSecurityPolicy;
+            ctx.Response.Headers.XContentTypeOptions = "nosniff";
             var refusal = RequestOriginGuard.Reject(
                 options.Bind, ctx.Request.Scheme, ctx.Request.Method, ctx.Request.Host,
                 ctx.Request.Headers.Origin, ctx.Request.ContentType);
