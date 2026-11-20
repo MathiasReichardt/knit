@@ -345,3 +345,42 @@ item:<id>#matrix "bob dev ⟦yes⟧" (column "Admin")
   selection across list items and across table rows; text above the first
   heading; a long selection; quote not found → section flash + toast; two
   identical rows → all highlighted + toast.
+
+---
+
+## Mermaid 12
+
+Move the SPA from mermaid 11 to 12 and accept `elkjs` (EPL-2.0). Overturns
+[decisions.md > Stay on mermaid 11](decisions.md#stay-on-mermaid-11-12-is-parked)
+when it lands.
+
+- **Why:** 11 is a dead line — its last release is 11.17.2 (25.08.2026), the
+  upstream backport tag covers 10, not 11. Fixes now land in 12 only (e.g.
+  katex's prototype-pollution advisory needs katex 0.18, which only 12.3
+  accepts). EPL-2.0 is weak, file-level copyleft like MPL-2.0: manageable for
+  an unmodified dependency.
+- **Rejected:** staying on 11 until a high advisory forces the move — the jump
+  only grows, and it would happen under time pressure.
+
+Steps:
+
+1. **Investigate first:** the 12.x breaking changes against Knit's mermaid use
+   (init config, `securityLevel: 'strict'`, render API, theming); whether
+   `elkjs` is imported statically or lazily (a separate Vite chunk that never
+   loads while the ELK layout is off).
+2. **License:** allow EPL-2.0 for `elkjs` only — a per-package exception in
+   `tools/gen-notices.mjs`, not a new entry in `PERMISSIVE`, so the next EPL
+   dependency still asks. Its notices entry says where the source is
+   (EPL-2.0 §3.2). CLAUDE.md's licensing rule names the exception.
+3. **Bump:** `npm install mermaid@12` in `src/Knit.Web`; `dotnet test`; render
+   every diagram type the SPA tests cover, plus a manual look in `knit web`.
+4. **Size:** AOT binary before / after against the publish size budget
+   (warning 35 MB).
+5. **Docs:** SECURITY.md if the Mermaid mode claim changes; a `CHANGELOG.md`
+   entry only if diagrams render differently for a user.
+
+- **Acceptance:** mermaid 12 in the lock file; `--check-licenses` passes with
+  `elkjs` as the only EPL-2.0 package; the katex advisory is gone from
+  `npm audit`; the binary stays under the size warning; decisions.md's
+  mermaid entry replaced and the license exception added beside the
+  `OVERRIDES` entry.

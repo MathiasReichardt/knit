@@ -592,7 +592,8 @@ Latin-1 map.
 
 ### Stay on mermaid 11; 12 is parked
 - **Why:** 12 hard-depends on `elkjs` (EPL-2.0, ~1.5 MB) for a layout Knit would switch off; 11 gets backported security fixes.
-  Revisit on an unbackported advisory or once ELK is optional.
+  The move to 12 is planned ([planned.md > Mermaid 12](planned.md#mermaid-12)); until then a low advisory fixed only
+  in 12 is dismissed as tolerable, a high one moves the plan up.
 
 ### A glyph only where it encodes a value; a scalar default gets none
 `normal` priority shows no glyph; static fields (assignee, effort, dates) carry no icon; item types always show their type icon.
