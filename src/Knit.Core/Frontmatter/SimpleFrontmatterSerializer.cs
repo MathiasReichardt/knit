@@ -174,7 +174,11 @@ public sealed class SimpleFrontmatterSerializer : IFrontmatterSerializer
         return -1;
     }
 
-    private static object? ParseScalarOrFlow(string text)
+    // Deeper flow nesting stays a plain string: `[[[…` from a hostile file would
+    // otherwise recurse once per bracket, copying the rest of the line each time.
+    private const int MaxFlowDepth = 32;
+
+    private static object? ParseScalarOrFlow(string text, int depth = 0)
     {
         text = text.Trim();
         // Strip trailing comment
@@ -187,10 +191,10 @@ public sealed class SimpleFrontmatterSerializer : IFrontmatterSerializer
         if (text.StartsWith('\'') && text.EndsWith('\'') && text.Length >= 2)
             return text[1..^1].Replace("''", "'");
 
-        if (text.StartsWith('[') && text.EndsWith(']'))
-            return ParseFlowList(text[1..^1]);
-        if (text.StartsWith('{') && text.EndsWith('}'))
-            return ParseFlowMap(text[1..^1]);
+        if (depth < MaxFlowDepth && text.StartsWith('[') && text.EndsWith(']'))
+            return ParseFlowList(text[1..^1], depth + 1);
+        if (depth < MaxFlowDepth && text.StartsWith('{') && text.EndsWith('}'))
+            return ParseFlowMap(text[1..^1], depth + 1);
 
         if (text == "true") return true;
         if (text == "false") return false;
@@ -296,19 +300,19 @@ public sealed class SimpleFrontmatterSerializer : IFrontmatterSerializer
 
     private enum BlockMode { Unknown, List, Map }
 
-    private static List<object?> ParseFlowList(string body)
+    private static List<object?> ParseFlowList(string body, int depth)
     {
         var items = new List<object?>();
         foreach (var part in SplitFlow(body, ','))
         {
             var trimmed = part.Trim();
             if (trimmed.Length == 0) continue;
-            items.Add(ParseScalarOrFlow(trimmed));
+            items.Add(ParseScalarOrFlow(trimmed, depth));
         }
         return items;
     }
 
-    private static Dictionary<string, object?> ParseFlowMap(string body)
+    private static Dictionary<string, object?> ParseFlowMap(string body, int depth)
     {
         var map = new Dictionary<string, object?>(StringComparer.Ordinal);
         foreach (var part in SplitFlow(body, ','))
@@ -319,7 +323,7 @@ public sealed class SimpleFrontmatterSerializer : IFrontmatterSerializer
             if (colon <= 0) continue;
             var key = trimmed[..colon].Trim();
             var value = trimmed[(colon + 1)..].Trim();
-            map[key] = ParseScalarOrFlow(value);
+            map[key] = ParseScalarOrFlow(value, depth);
         }
         return map;
     }

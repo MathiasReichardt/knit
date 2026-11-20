@@ -115,13 +115,16 @@ public static class Program
     /// </summary>
     private static void ConfigureAnsi(string[] args)
     {
-        var disable =
-            Console.IsOutputRedirected ||
+        Out.NoColor =
             !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("NO_COLOR")) ||
-            args.Contains("--no-color") ||
-            args.Contains("--json");
-        if (!disable) return;
-        AnsiConsole.Console = Out.Sized(AnsiConsole.Create(new AnsiConsoleSettings
+            args.Contains("--no-color");
+        var disable = Out.NoColor || Console.IsOutputRedirected || args.Contains("--json");
+        if (!disable)
+        {
+            Out.Prepare(AnsiConsole.Console);
+            return;
+        }
+        AnsiConsole.Console = Out.Prepare(AnsiConsole.Create(new AnsiConsoleSettings
         {
             Ansi = AnsiSupport.No,
             ColorSystem = ColorSystemSupport.NoColors,

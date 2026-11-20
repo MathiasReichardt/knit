@@ -9,13 +9,16 @@ namespace Knit.Core.Paths;
 /// </summary>
 public static class PathContainment
 {
+    /// <summary>How the platform compares path names: on Linux <c>README.md</c> and <c>readme.md</c> are two files.</summary>
+    public static StringComparison NameComparison =>
+        OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+
     public static bool IsContained(string root, string candidate)
     {
         var sep = Path.DirectorySeparatorChar.ToString();
         var rootWithSep = root.EndsWith(sep, StringComparison.Ordinal) ? root : root + sep;
-        var cmp = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
-        return candidate.StartsWith(rootWithSep, cmp)
-            || string.Equals(candidate, root, cmp);
+        return candidate.StartsWith(rootWithSep, NameComparison)
+            || string.Equals(candidate, root, NameComparison);
     }
 
     /// <summary>
@@ -61,12 +64,11 @@ public static class PathContainment
     /// </summary>
     public static string? SymlinkInKnitTree(string path)
     {
-        var cmp = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
         var chain = new List<string>();
         for (var cur = Path.GetFullPath(path); !string.IsNullOrEmpty(cur); cur = Path.GetDirectoryName(cur))
         {
             chain.Add(cur);
-            if (!string.Equals(Path.GetFileName(cur), Discovery.RepoDiscovery.KnitDirName, cmp)) continue;
+            if (!string.Equals(Path.GetFileName(cur), Discovery.RepoDiscovery.KnitDirName, NameComparison)) continue;
             for (var i = chain.Count - 1; i >= 0; i--)
                 if (IsReparsePoint(chain[i])) return chain[i];
             return null;

@@ -16,22 +16,26 @@ public static class KnitDirectory
     private static readonly EnumerationOptions Recursive = Make(recursive: true);
 
     // The SearchOption overloads' behaviour (Win32 wildcards, hidden files
-    // listed, errors thrown), minus links.
+    // listed, errors thrown), minus links. Case-insensitive on every OS: on
+    // Linux `*.md` would skip a `notes.MD` that the stray scan also passes over.
     private static EnumerationOptions Make(bool recursive) => new()
     {
         RecurseSubdirectories = recursive,
         AttributesToSkip = FileAttributes.ReparsePoint,
         IgnoreInaccessible = false,
         MatchType = MatchType.Win32,
+        MatchCasing = MatchCasing.CaseInsensitive,
     };
 
     public static EnumerationOptions Options(bool recursive = false) => recursive ? Recursive : TopLevel;
 
     public static bool IsLinked(string dir) => PathContainment.SymlinkInKnitTree(dir) is not null;
 
+    // Sorted: the file system's own order differs per OS, and listings, hints
+    // and findings would with it.
     public static IEnumerable<string> EnumerateFiles(string dir, string pattern = "*", bool recursive = false) =>
-        IsLinked(dir) ? [] : Directory.EnumerateFiles(dir, pattern, Options(recursive));
+        IsLinked(dir) ? [] : Directory.EnumerateFiles(dir, pattern, Options(recursive)).Order(StringComparer.Ordinal);
 
     public static IEnumerable<string> EnumerateDirectories(string dir, string pattern = "*") =>
-        IsLinked(dir) ? [] : Directory.EnumerateDirectories(dir, pattern, TopLevel);
+        IsLinked(dir) ? [] : Directory.EnumerateDirectories(dir, pattern, TopLevel).Order(StringComparer.Ordinal);
 }

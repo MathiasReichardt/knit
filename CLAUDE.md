@@ -173,6 +173,13 @@ or `decisions.md`.
 
 ## Invariants worth remembering
 
+- **IMPORTANT: every change must work on every shipped RID** — win-x64,
+  linux-x64, linux-arm64, osx-arm64, osx-x64. Developing on one OS proves
+  nothing about the others: mind case-sensitive file names, `/` vs `\`,
+  execute bits, symlinks, file locking, inotify limits and line endings.
+  A behaviour one OS can't show gets a test gated on the OS that can
+  (`if (!OperatingSystem.IsLinux()) return;`); CI runs the suite on every
+  RID but osx-x64 (built and smoke-run only; its code is tested on osx-arm64).
 - **Errors go to stderr**, not stdout. Use `Out.Error(msg, code, json)`
   — it picks the right stream and shape. Stdout must stay capture-clean
   for `$(knit ...)` substitution and pipes.

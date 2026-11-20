@@ -59,6 +59,15 @@ public class RepoContentGuardTests : IDisposable
         Assert.False(MountResolver.Describe(_root, "share", @"\\attacker\s", MountSource.Repo).Resolves);
     }
 
+    // A multi-GB .md, or a link to /dev/zero outside .knit/, would otherwise be read whole.
+    [Fact]
+    public void A_file_past_the_read_cap_is_refused_not_loaded()
+    {
+        var path = Path.Combine(_outside, "huge.md");
+        File.WriteAllBytes(path, new byte[AtomicFile.MaxReadBytes + 1]);
+        Assert.Throws<FileTooLargeException>(() => AtomicFile.ReadAllBytes(path));
+    }
+
     [Fact]
     public void Linked_knit_subfolder_is_found_and_refused()
     {
@@ -85,6 +94,13 @@ public class RepoContentGuardTests : IDisposable
         var listed = KnitDirectory.EnumerateFiles(Path.Combine(KnitDir, "kb"), "*.md", recursive: true)
             .Select(Path.GetFileName).ToList();
         Assert.Equal(["real.md"], listed);
+    }
+
+    [Fact]
+    public void An_upper_case_md_extension_is_listed_on_every_os()
+    {
+        File.WriteAllText(Path.Combine(KnitDir, "notes.MD"), "x\n");
+        Assert.Equal(["notes.MD"], KnitDirectory.EnumerateFiles(KnitDir, "*.md").Select(Path.GetFileName));
     }
 
     [Fact]

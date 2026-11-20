@@ -65,7 +65,7 @@ internal static class DumpOptions
     /// <summary>Write a rendered dump to stdout and report its real size.</summary>
     internal static void Emit(StringBuilder sb, int count)
     {
-        var text = sb.ToString();
+        var text = TerminalSafe.Clean(sb.ToString());
         Console.Write(text);
         Report(count, Encoding.UTF8.GetByteCount(text));
     }

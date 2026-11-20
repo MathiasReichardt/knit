@@ -20,24 +20,25 @@ There is no guaranteed support or fix timeline.
     another site can't send without a CORS preflight the API never grants.
   - `--host <ip>` widens the bind for a container or dev box. Then **anyone who
     can reach the port can edit the repo**. Knit warns when you do this.
-- **Repo content is treated as untrusted:** rendered markdown is sanitized
-  (no script, styles or forms), Mermaid diagrams render in strict mode, a
-  Content-Security-Policy stops injected script from running and forms from
-  posting elsewhere, and file endpoints can't reach outside the Knit root.
+- **Repo content is treated as untrusted:** rendered markdown is sanitized,
+  Mermaid diagrams render in strict mode, a Content-Security-Policy limits what
+  injected content can do, and file endpoints can't reach outside the Knit root
+  or into `.git/`.
 
 ## Running Knit in a repo you don't trust
 
 Cloning a repo and running `knit` or `knit web` in it is meant to be safe. What
 the repo commits can't make Knit:
 
-- **run a program:** the browser and your editor are found on your `PATH` only,
-  never in the repo's folder (a committed `cmd.exe` or `xdg-open` is ignored).
-- **follow a symlink or junction under `.knit/`:** Knit doesn't read, write,
-  delete or list through one, and `knit verify` names every one it skips.
-- **touch a network share:** a link target, mount or path written as
-  `\\host\share` or `//host/share` is never opened, so Windows never signs in to
-  that host as you. A mount on a share works when you declare it in your own
-  `config.local.json` or user-level config, not in the committed `config.json`.
+- **run a program:** programs Knit starts come from your `PATH`, never from
+  the repo's folder.
+- **follow a symlink or junction under `.knit/`:** Knit doesn't go through one;
+  `knit verify` names each.
+- **touch a network share:** a share path in the repo is never opened, so
+  Windows never signs in to that host as you. A mount on a share works only
+  from your own config, not the committed one.
+- **drive your terminal:** control characters in repo text are shown, never
+  sent as escape sequences.
 
 Knit doesn't make the repo's content trustworthy, though: read skills, prose
 and commands from it with the same care as any code you check out.
@@ -57,7 +58,8 @@ Ways to break the guarantees above without the user opting out of them:
 - another website reading or changing a repo through a default `knit web`
 - script injection (XSS) through repo content shown in the web UI
 - reading or writing files outside the Knit root
-- repo content making Knit run a program or open a network path
+- repo content making Knit run a program, open a network path or drive the
+  terminal
 - secrets leaking into output (e.g. a remote URL with a token)
 
 ## Out of scope

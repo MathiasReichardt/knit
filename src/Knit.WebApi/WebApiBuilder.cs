@@ -87,6 +87,8 @@ public static class WebApiBuilder
         {
             ctx.Response.Headers.ContentSecurityPolicy = ContentSecurityPolicy;
             ctx.Response.Headers.XContentTypeOptions = "nosniff";
+            // Another site's <img src=…/api/raw> would learn which repo images exist.
+            ctx.Response.Headers["Cross-Origin-Resource-Policy"] = "same-origin";
             var refusal = RequestOriginGuard.Reject(
                 options.Bind, ctx.Request.Scheme, ctx.Request.Method, ctx.Request.Host,
                 ctx.Request.Headers.Origin, ctx.Request.ContentType);
@@ -110,6 +112,10 @@ public static class WebApiBuilder
             catch (SymlinkRefusedException ex) when (!ctx.Response.HasStarted)
             {
                 await ApiProblem.Problem(StatusCodes.Status400BadRequest, "symlink_refused", ex.Message).ExecuteAsync(ctx);
+            }
+            catch (FileTooLargeException ex) when (!ctx.Response.HasStarted)
+            {
+                await ApiProblem.Problem(StatusCodes.Status422UnprocessableEntity, "file_too_large", ex.Message).ExecuteAsync(ctx);
             }
             catch (AmbiguousRefException ex) when (!ctx.Response.HasStarted)
             {

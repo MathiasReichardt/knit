@@ -40,14 +40,25 @@ public static class AtomicFile
     /// Another process still held the file exclusively after the retries.
     /// </exception>
     /// <exception cref="SymlinkRefusedException">The path runs through a link under <c>.knit/</c>.</exception>
+    /// <exception cref="FileTooLargeException">The file holds more than <see cref="MaxReadBytes"/>.</exception>
     public static byte[] ReadAllBytes(string path)
     {
         SymlinkRefusedException.ThrowIfAny(path);
         using var stream = OpenRead(path);
+        if (stream.CanSeek && stream.Length > MaxReadBytes) throw new FileTooLargeException(path);
         using var buffer = new MemoryStream();
-        stream.CopyTo(buffer);
+        var chunk = new byte[81920];
+        int read;
+        // Counted, not trusted from Length: a device or a growing file reports less than it yields.
+        while ((read = stream.Read(chunk)) > 0)
+        {
+            if (buffer.Length + read > MaxReadBytes) throw new FileTooLargeException(path);
+            buffer.Write(chunk, 0, read);
+        }
         return buffer.ToArray();
     }
+
+    public const int MaxReadBytes = 8 * 1024 * 1024;
 
     public static void WriteAllText(string path, string content) =>
         WriteAllBytes(path, Utf8NoBom.GetBytes(content));

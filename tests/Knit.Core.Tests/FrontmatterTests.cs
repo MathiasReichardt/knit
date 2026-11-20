@@ -317,4 +317,14 @@ public class FrontmatterTests
         Assert.Equal("supersedes:\nsuperseded_by:\n", first);
         Assert.Equal(first, yaml.Write(yaml.Parse(first)));
     }
+
+    // Unbounded, this took 43 s and risked a stack overflow that kills `knit web`.
+    [Fact(Timeout = 5000)]
+    public async Task Deeply_nested_flow_lists_parse_in_bounded_time()
+    {
+        await Task.Yield();
+        const int depth = 100_000;
+        var fields = new SimpleFrontmatterSerializer().Parse($"tags: {new string('[', depth)}x{new string(']', depth)}\n");
+        Assert.IsType<List<object?>>(fields["tags"]);
+    }
 }

@@ -123,6 +123,22 @@ public class RepoContentGuardCliTests
         }
     }
 
+    [Fact]
+    public void Escape_sequences_in_a_title_are_shown_not_sent_to_the_terminal()
+    {
+        using var root = new TempKnitRoot();
+        Init(root);
+        // OSC 52: a terminal that honours it would put "evil" on the clipboard.
+        var add = root.Run("add", "task", "x\u001b]52;c;ZXZpbA==\u0007y", "--json");
+        var id = JsonDocument.Parse(add.Stdout).RootElement.GetProperty("id").GetString()!;
+
+        foreach (var output in new[] { root.Run("list").Stdout, root.Run("show", id).Stdout })
+        {
+            Assert.DoesNotContain('\u001b', output);
+            Assert.Contains("x^[]52;c;ZXZpbA==^Gy", output);
+        }
+    }
+
     private static string NewOutsideDir()
     {
         var dir = Path.Combine(Path.GetTempPath(), $"knit-outside-{Guid.NewGuid():N}");

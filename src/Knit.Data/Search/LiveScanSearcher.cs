@@ -55,7 +55,10 @@ public sealed class LiveScanSearcher : ISearcher
             if (a.Quality != b.Quality) return b.Quality.CompareTo(a.Quality);
             if (a.TitleHit != b.TitleHit) return a.TitleHit ? -1 : 1;
             if (a.Frequency != b.Frequency) return b.Frequency.CompareTo(a.Frequency);
-            return string.Compare(a.Hit.Title, b.Hit.Title, StringComparison.OrdinalIgnoreCase);
+            var byTitle = string.Compare(a.Hit.Title, b.Hit.Title, StringComparison.OrdinalIgnoreCase);
+            if (byTitle != 0) return byTitle;
+            byTitle = string.CompareOrdinal(a.Hit.Title, b.Hit.Title);
+            return byTitle != 0 ? byTitle : string.CompareOrdinal(a.Hit.Id, b.Hit.Id);
         });
 
         if (scored.Count <= limit)

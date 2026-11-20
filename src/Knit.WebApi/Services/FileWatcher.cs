@@ -77,11 +77,31 @@ public sealed class FileWatcher : IHostedService, IDisposable
             OnFsEvent("deleted", e.OldFullPath);
             OnFsEvent("created", e.FullPath);
         };
-        _fsw.EnableRaisingEvents = true;
+        if (!TryEnable(ref _fsw, knitDir)) return Task.CompletedTask;
         _logger.LogInformation("FileWatcher watching {Path}", knitDir);
         WatchHead();
         WatchUserConventions();
         return Task.CompletedTask;
+    }
+
+    // Linux refuses a watch past fs.inotify.max_user_instances (default 128,
+    // often used up by IDEs). Without live updates the server still answers
+    // correctly — every read checks the files — so it must not stop the start.
+    private bool TryEnable(ref FileSystemWatcher? watcher, string path)
+    {
+        try
+        {
+            watcher!.EnableRaisingEvents = true;
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _logger.LogWarning("Live updates off for {Path}: {Reason}. Views refresh on reload; on Linux, raise fs.inotify.max_user_instances.",
+                path, ex.Message);
+            watcher!.Dispose();
+            watcher = null;
+            return false;
+        }
     }
 
     // Absent until someone writes it; the SPA's own write refreshes the view
@@ -100,7 +120,7 @@ public sealed class FileWatcher : IHostedService, IDisposable
         _userFsw.Changed += onChange;
         _userFsw.Deleted += onChange;
         _userFsw.Renamed += (_, e) => OnUserEvent(e.FullPath);
-        _userFsw.EnableRaisingEvents = true;
+        TryEnable(ref _userFsw, dir);
     }
 
     private void OnUserEvent(string fullPath)
@@ -122,7 +142,7 @@ public sealed class FileWatcher : IHostedService, IDisposable
         _headFsw.Created += onChange;
         _headFsw.Changed += onChange;
         _headFsw.Renamed += (_, e) => OnHeadEvent(e.FullPath);
-        _headFsw.EnableRaisingEvents = true;
+        TryEnable(ref _headFsw, _gitDir);
     }
 
     private void OnHeadEvent(string fullPath)

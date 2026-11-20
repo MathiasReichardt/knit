@@ -120,8 +120,8 @@ public static class DocFolderDelete
                 continue;
             }
             var name = Path.GetFileName(entry);
-            var isEntryReadme = string.Equals(Path.GetFullPath(entry), entryReadme, StringComparison.OrdinalIgnoreCase);
-            var isGeneratedIndex = string.Equals(name, indexFileName, StringComparison.OrdinalIgnoreCase);
+            var isEntryReadme = string.Equals(Path.GetFullPath(entry), entryReadme, PathContainment.NameComparison);
+            var isGeneratedIndex = string.Equals(name, indexFileName, PathContainment.NameComparison);
             if (!isEntryReadme && !isGeneratedIndex)
                 blockers.Add(entry);
             if (!isGeneratedIndex && name.EndsWith(".md", StringComparison.OrdinalIgnoreCase))

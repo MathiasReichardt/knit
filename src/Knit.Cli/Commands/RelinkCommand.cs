@@ -61,7 +61,7 @@ public static class RelinkCommand
                 }
                 var apply = nonInteractive
                     ? true
-                    : AnsiConsole.Confirm(
+                    : Out.Stderr().Confirm(
                         $"repair [yellow]{Markup.Escape(b.Row.TargetText)}[/] → " +
                         $"[green]{Markup.Escape(candidate)}[/]?", true);
                 if (!apply) { skipped++; continue; }
@@ -80,7 +80,7 @@ public static class RelinkCommand
                     continue;
                 }
                 var full = p.Candidates[0];
-                var apply = nonInteractive || AnsiConsole.Confirm(
+                var apply = nonInteractive || Out.Stderr().Confirm(
                     $"expand [yellow]`{Markup.Escape(p.Ref)}`[/] → [green]`item:{full}`[/] in {rel}?", true);
                 if (!apply) { skipped++; continue; }
                 var prefix = p.Ref["item:".Length..].Split('#')[0];
@@ -113,7 +113,7 @@ public static class RelinkCommand
         foreach (var d in drift)
         {
             var rel = Path.GetRelativePath(ctx.Root, d.SourcePath);
-            var apply = nonInteractive || AnsiConsole.Confirm(
+            var apply = nonInteractive || Out.Stderr().Confirm(
                 $"set [yellow]{Markup.Escape(d.Field)}: {Markup.Escape(d.Declared)}[/] → " +
                 $"[green]{Markup.Escape(d.Expected)}[/] in {Markup.Escape(rel)}?", true);
             if (!apply) { skipped++; continue; }

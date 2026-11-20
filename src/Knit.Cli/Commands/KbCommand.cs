@@ -83,7 +83,7 @@ public static class KbCommand
                     label += $" {preview.KbEntriesAffected.Count} KB entry(s) will have frontmatter refs cleared.";
                 if (deleteFolder && preview.BlockingFiles.Count > 0)
                     label += $" The folder and {preview.BlockingFiles.Count} sibling file(s) go too.";
-                if (!AnsiConsole.Confirm(label, defaultValue: false))
+                if (!Out.Stderr().Confirm(label, defaultValue: false))
                     return Out.Error("aborted", ErrorCode.BadArgument, json);
             }
 

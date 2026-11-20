@@ -42,6 +42,7 @@ public static class ExecutableLookup
         return null;
     }
 
+    [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
     private static bool IsUnixExecutable(string path)
     {
         if (!File.Exists(path)) return false;
