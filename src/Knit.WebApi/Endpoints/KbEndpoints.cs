@@ -463,7 +463,7 @@ public static class KbEndpoints
         if (!Directory.Exists(root)) return [];
         var nodes = new List<KbTreeNodeDto>();
 
-        foreach (var dir in Directory.EnumerateDirectories(root).OrderBy(p => p, StringComparer.OrdinalIgnoreCase))
+        foreach (var dir in KnitDirectory.EnumerateDirectories(root).OrderBy(p => p, StringComparer.OrdinalIgnoreCase))
         {
             var name = Path.GetFileName(dir);
             var rel = Path.GetRelativePath(kbDir, dir).Replace('\\', '/');
@@ -506,7 +506,7 @@ public static class KbEndpoints
                 Children: BuildTree(dir, kbDir, store)));
         }
 
-        foreach (var file in Directory.EnumerateFiles(root, "*.md").OrderBy(p => p, StringComparer.OrdinalIgnoreCase))
+        foreach (var file in KnitDirectory.EnumerateFiles(root, "*.md").OrderBy(p => p, StringComparer.OrdinalIgnoreCase))
         {
             var name = Path.GetFileName(file);
             // Skip generated index files at any level — they're TOCs, not entries.

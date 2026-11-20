@@ -1,4 +1,5 @@
 using Knit.Core.Discovery;
+using Knit.Core.IO;
 
 namespace Knit.Core.Projects;
 
@@ -42,7 +43,7 @@ public static class ProjectsLayout
     {
         var dir = ProjectsDir(repoRoot);
         if (!Directory.Exists(dir)) return [];
-        return Directory.EnumerateDirectories(dir)
+        return KnitDirectory.EnumerateDirectories(dir)
             .Select(p => Path.GetFileName(p)!)
             .OrderBy(s => s, StringComparer.Ordinal)
             .ToList();
@@ -54,7 +55,7 @@ public static class ProjectsLayout
     {
         var dir = MilestonesDir(repoRoot, projectSlug);
         if (!Directory.Exists(dir)) return [];
-        return Directory.EnumerateFiles(dir, "*.md", SearchOption.TopDirectoryOnly)
+        return KnitDirectory.EnumerateFiles(dir, "*.md")
             .OrderBy(p => p, StringComparer.Ordinal)
             .ToList();
     }

@@ -25,6 +25,23 @@ There is no guaranteed support or fix timeline.
   injected script from running, and file endpoints can't reach outside the
   Knit root.
 
+## Running Knit in a repo you don't trust
+
+Cloning a repo and running `knit` or `knit web` in it is meant to be safe. What
+the repo commits can't make Knit:
+
+- **run a program:** the browser and your editor are found on your `PATH` only,
+  never in the repo's folder (a committed `cmd.exe` or `xdg-open` is ignored).
+- **follow a symlink or junction under `.knit/`:** Knit doesn't read, write,
+  delete or list through one, and `knit verify` names every one it skips.
+- **touch a network share:** a link target, mount or path written as
+  `\\host\share` or `//host/share` is never opened, so Windows never signs in to
+  that host as you. A mount on a share works when you declare it in your own
+  `config.local.json` or user-level config, not in the committed `config.json`.
+
+Knit doesn't make the repo's content trustworthy, though: read skills, prose
+and commands from it with the same care as any code you check out.
+
 ## What Knit doesn't do
 
 - No users, logins, roles or encryption.
@@ -40,6 +57,7 @@ Ways to break the guarantees above without the user opting out of them:
 - another website reading or changing a repo through a default `knit web`
 - script injection (XSS) through repo content shown in the web UI
 - reading or writing files outside the Knit root
+- repo content making Knit run a program or open a network path
 - secrets leaking into output (e.g. a remote URL with a token)
 
 ## Out of scope

@@ -39,8 +39,10 @@ public static class AtomicFile
     /// <exception cref="FileLockedException">
     /// Another process still held the file exclusively after the retries.
     /// </exception>
+    /// <exception cref="SymlinkRefusedException">The path runs through a link under <c>.knit/</c>.</exception>
     public static byte[] ReadAllBytes(string path)
     {
+        SymlinkRefusedException.ThrowIfAny(path);
         using var stream = OpenRead(path);
         using var buffer = new MemoryStream();
         stream.CopyTo(buffer);
@@ -54,8 +56,10 @@ public static class AtomicFile
     /// The target could not be replaced after the retries; the message names
     /// the path and says nothing was written. The temp file is removed.
     /// </exception>
+    /// <exception cref="SymlinkRefusedException">The path runs through a link under <c>.knit/</c>.</exception>
     public static void WriteAllBytes(string path, byte[] content)
     {
+        SymlinkRefusedException.ThrowIfAny(path);
         var dir = Path.GetDirectoryName(Path.GetFullPath(path))!;
         var temp = Path.Combine(dir, $"{TempPrefix}{Guid.NewGuid():N}{TempSuffix}");
         try

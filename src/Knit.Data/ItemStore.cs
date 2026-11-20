@@ -210,6 +210,7 @@ public sealed class ItemStore
     {
         var file = FindItemFile(idOrPrefix);
         if (file is null) return false;
+        SymlinkRefusedException.ThrowIfAny(file);
         File.Delete(file);
         _pinned = null;
         _scanned = null;

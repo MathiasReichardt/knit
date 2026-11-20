@@ -128,7 +128,7 @@ public sealed class LiveScanSearcher : ISearcher
         {
             var dir = Knit.Core.Projects.ProjectsLayout.ProjectDir(_repoRoot, project);
             if (!Directory.Exists(dir)) continue;
-            foreach (var path in Directory.EnumerateFiles(dir, "*.md", SearchOption.AllDirectories))
+            foreach (var path in KnitDirectory.EnumerateFiles(dir, "*.md", recursive: true))
             {
                 var rel = Path.GetRelativePath(dir, path).Replace('\\', '/');
                 var slugRel = rel.EndsWith(".md", StringComparison.OrdinalIgnoreCase) ? rel[..^3] : rel;

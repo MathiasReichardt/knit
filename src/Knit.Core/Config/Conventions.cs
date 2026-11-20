@@ -74,6 +74,7 @@ public static class Conventions
     public static ConventionsFile Remove(ConventionsScope scope, string root)
     {
         var path = PathFor(scope, root);
+        SymlinkRefusedException.ThrowIfAny(path);
         if (File.Exists(path)) File.Delete(path);
         return new ConventionsFile(scope, path, null);
     }

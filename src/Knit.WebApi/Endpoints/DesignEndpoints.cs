@@ -10,6 +10,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using static Knit.WebApi.ApiProblem;
+using Knit.Core.IO;
 
 namespace Knit.WebApi.Endpoints;
 
@@ -169,7 +170,7 @@ public static class DesignEndpoints
         // has multiple cycles, the last (ordinal) stem represents it.
         var completedDir = DesignsLayout.CompletedDir(root);
         if (!Directory.Exists(completedDir)) yield break;
-        foreach (var dir in Directory.EnumerateDirectories(completedDir)
+        foreach (var dir in KnitDirectory.EnumerateDirectories(completedDir)
                      .OrderBy(p => p, StringComparer.Ordinal))
         {
             var slug = Path.GetFileName(dir);

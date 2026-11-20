@@ -1,4 +1,6 @@
 using Knit.Core.Result;
+using Knit.Core.IO;
+using Knit.Core.Paths;
 
 namespace Knit.Core.DocFolders;
 
@@ -40,6 +42,9 @@ public static class DocFolderDelete
         if (!IsContained(root, ResolveFinal(targetPath)))
             return OperationResult<DocFolderDeletePlan>.Error(KnitError.BadArgument(
                 $"refusing to delete: resolved path escapes {root}"));
+        if (PathContainment.SymlinkInKnitTree(targetPath) is { } link)
+            return OperationResult<DocFolderDeletePlan>.Error(KnitError.BadArgument(
+                $"refusing to delete: {link} is a symlink or junction"));
 
         if (!DocFolder.IsFolderForm(targetPath))
             return OperationResult<DocFolderDeletePlan>.Ok(
@@ -77,6 +82,7 @@ public static class DocFolderDelete
             if (!IsContained(root, ResolveFinal(plan.TargetPath)))
                 return OperationResult<bool>.Error(KnitError.BadArgument(
                     $"refusing to delete: resolved path escapes {root}"));
+            SymlinkRefusedException.ThrowIfAny(plan.TargetPath);
             File.Delete(plan.TargetPath);
             return OperationResult<bool>.Ok(true);
         }
@@ -87,6 +93,7 @@ public static class DocFolderDelete
         if (!IsContained(root, ResolveFinal(plan.Folder!)))
             return OperationResult<bool>.Error(KnitError.BadArgument(
                 $"refusing to delete: folder escapes {root}"));
+        SymlinkRefusedException.ThrowIfAny(plan.Folder!);
         Directory.Delete(plan.Folder!, recursive: true);
         return OperationResult<bool>.Ok(true);
     }

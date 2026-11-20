@@ -50,7 +50,7 @@ public static class ProjectEndpoints
                     .OrderBy(m => Knit.Core.Ids.Rank.IsValid(m.Rank) ? m.Rank! : "￿", StringComparer.Ordinal)
                     .ThenBy(m => m.Slug, StringComparer.Ordinal)
                     .ToList();
-                var files = Directory.EnumerateFiles(dir, "*", SearchOption.AllDirectories)
+                var files = KnitDirectory.EnumerateFiles(dir, "*", recursive: true)
                     .Select(p => Path.GetRelativePath(dir, p).Replace('\\', '/'))
                     .Where(rel => !rel.Equals(ProjectsLayout.ReadmeFileName, StringComparison.OrdinalIgnoreCase)
                         && !rel.Equals(ProjectsLayout.RoadmapFileName, StringComparison.OrdinalIgnoreCase)

@@ -90,7 +90,7 @@ public static class ConfigLoader
         // beats a personal global (the team's policy wins in the team's repo),
         // and the uncommitted overlay still beats everything.
         var merged = Merge(
-            Merge(WithoutEmptyHandle(ReadGlobal().Node), WithoutEmptyHandle(ReadNode(Path.Combine(knitDir, FileName)))),
+            Merge(WithoutEmptyHandle(ReadGlobal().Node), WithoutNetworkMounts(WithoutEmptyHandle(ReadNode(Path.Combine(knitDir, FileName))))),
             WithoutEmptyHandle(ReadNode(Path.Combine(knitDir, LocalFileName))));
         if (merged is null) return new KnitConfig();
         try
@@ -207,6 +207,18 @@ public static class ConfigLoader
 
     // A hand-edited `"handle": ""` means unset, and must not shadow a handle
     // from a lower layer — `set` refuses it and `unset` is the way to clear.
+    // The committed layer is repo content: a mount on a network share there
+    // would be probed on every read (see NetworkPath). The mount report reads
+    // the layer on its own and shows such a mount as unresolved.
+    private static JsonObject? WithoutNetworkMounts(JsonObject? layer)
+    {
+        if (layer?["mounts"] is not JsonObject mounts) return layer;
+        foreach (var (name, value) in mounts.ToList())
+            if (value is JsonValue v && v.TryGetValue<string>(out var path) && NetworkPath.Is(path))
+                mounts.Remove(name);
+        return layer;
+    }
+
     private static JsonObject? WithoutEmptyHandle(JsonObject? layer)
     {
         if (layer?["handle"] is JsonValue v && v.TryGetValue<string>(out var h) && h.Trim().Length == 0)

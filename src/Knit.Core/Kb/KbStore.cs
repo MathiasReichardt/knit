@@ -70,7 +70,7 @@ public sealed class KbStore
         var dir = KbLayout.BucketDir(_repoRoot, bucket);
         if (!Directory.Exists(dir)) yield break;
 
-        foreach (var file in Directory.EnumerateFiles(dir, "*.md", SearchOption.AllDirectories))
+        foreach (var file in KnitDirectory.EnumerateFiles(dir, "*.md", recursive: true))
         {
             var name = Path.GetFileName(file);
             if (string.Equals(name, KbLayout.PerFolderIndexFile, StringComparison.OrdinalIgnoreCase))

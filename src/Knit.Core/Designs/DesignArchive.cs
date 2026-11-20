@@ -2,6 +2,7 @@ using Knit.Core.DocFolders;
 using Knit.Core.Kb;
 using Knit.Core.Paths;
 using Knit.Core.Result;
+using Knit.Core.IO;
 
 namespace Knit.Core.Designs;
 
@@ -31,6 +32,7 @@ public static class DesignArchive
         var dest = Path.Combine(dir, $"{cycle}-design.md");
         if (File.Exists(dest))
             return OperationResult<ArchiveResult>.Error(KnitError.Conflict($"archive already exists at {dest}"));
+        SymlinkRefusedException.ThrowIfAny(source, dest);
         File.Move(source, dest);
         var relinked = proseRewriter.RewriteProse([(source, dest), .. DocAssets.Carry(source, dest)], []);
         return OperationResult<ArchiveResult>.Ok(new ArchiveResult(dest, relinked));

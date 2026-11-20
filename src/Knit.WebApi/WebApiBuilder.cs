@@ -9,6 +9,7 @@ using Knit.Core;
 using Knit.Core.Config;
 using Knit.Core.Discovery;
 using Knit.Core.IO;
+using Knit.Core.Paths;
 using Knit.Data;
 using Knit.Data.Search;
 using Knit.WebApi.Contracts;
@@ -94,13 +95,18 @@ public static class WebApiBuilder
             await ApiProblem.Problem(refusal.Status, refusal.Code, refusal.Reason).ExecuteAsync(ctx);
         });
 
-        // Another writer changed the item, holds the repo lock or holds the file.
+        // Another writer changed the item, holds the repo lock or holds the file;
+        // or the path runs through a symlink under .knit/.
         app.Use(async (ctx, next) =>
         {
             try { await next(ctx); }
             catch (WriteRefusedException ex) when (!ctx.Response.HasStarted)
             {
                 await ApiProblem.Problem(StatusCodes.Status409Conflict, "write_refused", ex.Message).ExecuteAsync(ctx);
+            }
+            catch (SymlinkRefusedException ex) when (!ctx.Response.HasStarted)
+            {
+                await ApiProblem.Problem(StatusCodes.Status400BadRequest, "symlink_refused", ex.Message).ExecuteAsync(ctx);
             }
             // 423, not 409: the SPA reads a 409 on some routes as a domain answer.
             catch (FileLockedException ex) when (!ctx.Response.HasStarted)
@@ -174,14 +180,18 @@ public static class WebApiBuilder
 
     private static void TryOpenBrowser(string url, ILogger logger)
     {
+        // Never a bare program name: it would resolve against the working
+        // directory, which is the (possibly untrusted) repo.
         try
         {
             if (OperatingSystem.IsWindows())
-                Process.Start(new ProcessStartInfo("cmd", $"/c start {url}") { CreateNoWindow = true });
+                Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
             else if (OperatingSystem.IsMacOS())
-                Process.Start("open", url);
+                Process.Start("/usr/bin/open", [url]);
+            else if (ExecutableLookup.Find("xdg-open") is { } xdgOpen)
+                Process.Start(xdgOpen, [url]);
             else
-                Process.Start("xdg-open", url);
+                logger.LogWarning("No xdg-open on PATH; open {Url} yourself.", url);
         }
         catch (Exception ex)
         {

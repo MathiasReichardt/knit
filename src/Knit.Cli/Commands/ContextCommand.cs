@@ -4,6 +4,7 @@ using System.Text.Json;
 using Knit.Cli.Output;
 using Knit.Core.Domain;
 using Knit.Core.Frontmatter;
+using Knit.Core.Paths;
 using Knit.Core.Refs;
 using Knit.Data;
 using Spectre.Console;
@@ -111,7 +112,13 @@ public static class ContextCommand
             var sourceDir = sourceFile is null ? ctx.Store.ItemsDir : Path.GetDirectoryName(sourceFile)!;
             var absolute = Path.GetFullPath(Path.Combine(sourceDir, r.TargetPath));
 
-            var exists = File.Exists(absolute);
+            // Repo content names the target: read it only inside kb/ and never
+            // through a symlink, so `../../..` or a link can't pull an outside
+            // file or a network path into the agent's context.
+            var kbDir = Path.GetFullPath(Knit.Core.Kb.KbLayout.KbDir(ctx.Root));
+            var exists = PathContainment.IsContained(kbDir, absolute)
+                && !PathContainment.HasSymlinkBelow(Path.GetFullPath(ctx.Root), absolute)
+                && File.Exists(absolute);
             string? bucket = null;
             string? title = null;
             string? summary = null;

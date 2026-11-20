@@ -46,8 +46,8 @@ public sealed class ItemCache
     {
         lock (_gate)
         {
-            var files = Directory.Exists(_itemsDir)
-                ? new DirectoryInfo(_itemsDir).EnumerateFiles("*.md", SearchOption.TopDirectoryOnly)
+            var files = Directory.Exists(_itemsDir) && !KnitDirectory.IsLinked(_itemsDir)
+                ? new DirectoryInfo(_itemsDir).EnumerateFiles("*.md", KnitDirectory.Options())
                 : [];
             var next = new Dictionary<string, Entry>(StringComparer.Ordinal);
             var listed = new List<Entry>();

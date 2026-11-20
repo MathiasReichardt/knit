@@ -24,13 +24,16 @@ public static class PathContainment
     /// <see cref="IsContained"/> only guards the path lexically, but a symlink
     /// committed inside the repo could still redirect a read outside the root;
     /// the endpoints reject such paths outright since a symlink under the repo
-    /// is never a legitimate artifact. <paramref name="root"/> itself is trusted
-    /// and not inspected (the configured root may legitimately sit under a
-    /// symlinked home dir). Both inputs must be absolute and canonicalised, and
-    /// <paramref name="candidate"/> is assumed already contained in the root.
+    /// is never a legitimate artifact. <paramref name="root"/> is trusted only
+    /// above the repo's <c>.knit</c> folder (the repo may legitimately sit under
+    /// a symlinked home dir); a root inside <c>.knit</c> — <c>.knit/kb</c>,
+    /// <c>.knit/projects</c> — is repo content and is checked up to and
+    /// including <c>.knit</c>. Both inputs must be absolute and canonicalised,
+    /// and <paramref name="candidate"/> is assumed already contained in the root.
     /// </summary>
     public static bool HasSymlinkBelow(string root, string candidate)
     {
+        if (SymlinkInKnitTree(root) is not null) return true;
         var rel = Path.GetRelativePath(root, candidate);
         if (rel.Length == 0 || rel == ".") return false;
         var current = root;
@@ -48,5 +51,32 @@ public static class PathContainment
             catch (DirectoryNotFoundException) { break; }
         }
         return false;
+    }
+
+    /// <summary>
+    /// The first symlink/junction from the nearest enclosing <c>.knit</c>
+    /// folder (included) down to <paramref name="path"/>, or null. Null too when
+    /// the path is not under a <c>.knit</c> folder: only repo content is judged,
+    /// never the directories the repo itself sits in.
+    /// </summary>
+    public static string? SymlinkInKnitTree(string path)
+    {
+        var cmp = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+        var chain = new List<string>();
+        for (var cur = Path.GetFullPath(path); !string.IsNullOrEmpty(cur); cur = Path.GetDirectoryName(cur))
+        {
+            chain.Add(cur);
+            if (!string.Equals(Path.GetFileName(cur), Discovery.RepoDiscovery.KnitDirName, cmp)) continue;
+            for (var i = chain.Count - 1; i >= 0; i--)
+                if (IsReparsePoint(chain[i])) return chain[i];
+            return null;
+        }
+        return null;
+    }
+
+    private static bool IsReparsePoint(string path)
+    {
+        try { return (File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return false; }
     }
 }

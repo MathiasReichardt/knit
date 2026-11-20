@@ -1,4 +1,5 @@
 using Knit.Core.Discovery;
+using Knit.Core.IO;
 
 namespace Knit.Core.Designs;
 
@@ -24,7 +25,7 @@ public static class DesignsLayout
     {
         var dir = DesignsDir(repoRoot);
         if (!Directory.Exists(dir)) return [];
-        return Directory.EnumerateFiles(dir, "*-design.md", SearchOption.TopDirectoryOnly)
+        return KnitDirectory.EnumerateFiles(dir, "*-design.md")
             .OrderBy(p => p, StringComparer.Ordinal)
             .ToList();
     }
@@ -35,7 +36,7 @@ public static class DesignsLayout
         if (!Directory.Exists(dir)) return [];
         var searchDir = string.IsNullOrEmpty(slug) ? dir : Path.Combine(dir, slug);
         if (!Directory.Exists(searchDir)) return [];
-        return Directory.EnumerateFiles(searchDir, "*-design.md", SearchOption.AllDirectories)
+        return KnitDirectory.EnumerateFiles(searchDir, "*-design.md", recursive: true)
             .OrderBy(p => p, StringComparer.Ordinal)
             .ToList();
     }

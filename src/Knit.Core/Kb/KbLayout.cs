@@ -1,5 +1,6 @@
 using Knit.Core.Discovery;
 using Knit.Core.Refs;
+using Knit.Core.IO;
 
 namespace Knit.Core.Kb;
 
@@ -56,7 +57,7 @@ public static class KbLayout
     {
         var kbDir = KbDir(repoRoot);
         if (!Directory.Exists(kbDir)) yield break;
-        foreach (var file in Directory.EnumerateFiles(kbDir, "*.md", SearchOption.AllDirectories))
+        foreach (var file in KnitDirectory.EnumerateFiles(kbDir, "*.md", recursive: true))
         {
             if (!IsArtifactFile(repoRoot, file)) continue;
             yield return file;

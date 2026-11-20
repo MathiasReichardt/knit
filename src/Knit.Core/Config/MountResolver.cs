@@ -131,8 +131,18 @@ public static class MountResolver
     }
 
     public static MountInfo Describe(string root, string name, string declaredPath, MountSource source)
+        => Describe(root, name, declaredPath, source, refuseNetwork: source == MountSource.Repo);
+
+    // The effective config already holds no network mount from the committed
+    // layer (ConfigLoader drops them), so one that is left came from the user.
+    private static MountInfo DescribeEffective(string root, string name, string declaredPath)
+        => Describe(root, name, declaredPath, MountSource.Repo, refuseNetwork: false);
+
+    private static MountInfo Describe(string root, string name, string declaredPath, MountSource source, bool refuseNetwork)
     {
         var rooted = IsGlobalMountPath(declaredPath);
+        if (refuseNetwork && NetworkPath.Is(declaredPath))
+            return new MountInfo(name, declaredPath, declaredPath, source, Resolves: false, Portable: false);
         string effective;
         try
         {
@@ -167,7 +177,7 @@ public static class MountResolver
             error = $"unknown mount '{name}' — declare it with `knit mount add {name} <path>`";
             return false;
         }
-        var info = Describe(root, name, declared, MountSource.Repo);
+        var info = DescribeEffective(root, name, declared);
         if (!info.Resolves)
         {
             error = $"mount '{name}' unresolved";
@@ -252,7 +262,7 @@ public static class MountResolver
         if (effective?.Mounts is null) return [];
         return effective.Mounts
             .Where(kv => IsValidName(kv.Key))
-            .Select(kv => Describe(root, kv.Key, kv.Value, MountSource.Repo))
+            .Select(kv => DescribeEffective(root, kv.Key, kv.Value))
             .Where(m => PathContainment.IsContained(m.EffectivePath, fullPath))
             .OrderBy(m => m.Name, StringComparer.Ordinal)
             .ToList();

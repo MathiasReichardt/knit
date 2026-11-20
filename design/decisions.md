@@ -545,11 +545,27 @@ writable only when bound to loopback.
 - **Why:** committed vs local vs global layer is a decision a form can't make; an unauthenticated UI must not rewrite machine-wide
   or identity state, and on a wider bind the browser user may not be the machine's user.
 
-### Path containment rejects any symlink below the root, not just the final target
-`PathContainment.HasSymlinkBelow` checks every segment.
-- **Why:** a cloned repo can plant a junction mid-path.
-- **Rejected:** `ResolveLinkTarget` on the final target only — missed intermediate symlinks.
+### Nothing under `.knit/` is read, written, deleted or listed through a symlink
+Every segment from `.knit` itself down is checked: `AtomicFile` refuses a read or write, deletes and moves refuse,
+listings skip the link and don't descend, `knit verify` names each link. Folders above `.knit` are not judged.
+- **Why:** a cloned repo can commit a link at `.knit`, `.knit/kb` or mid-path; a lexical containment check passes while the
+  delete, the template read or the listing lands outside the repo. One choke point beats a guard per caller.
+- **Rejected:** `ResolveLinkTarget` on the final target only — missed intermediate links; checking only below the
+  caller's root (`kb/`, `projects/`) — the root itself can be the link; supporting links under `.knit/` — no workflow needs one.
 - Re-audit if `knit web` ever binds non-loopback by default.
+
+### No program is started by a bare name
+The browser and the editor are resolved to a full path first: `PATH` entries only, never the working directory or a
+relative entry; Windows opens the URL through the shell, macOS uses `/usr/bin/open`.
+- **Why:** `Process.Start` with a bare name searches the working directory first — the repo, when Knit runs in a clone.
+- **Rejected:** documenting it as a limitation — cloning and running `knit web` is the normal flow.
+
+### A network path from repo content is never probed
+`\\host\share`, `//host/share` and device paths in link targets, project slugs and committed mounts count as missing or
+unresolved without a file call; a mount on a share works from `config.local.json` or the user-level config.
+- **Why:** on Windows any file call on a UNC path signs in to that host with the user's NTLM credentials.
+- **Rejected:** refusing network mounts everywhere — a team share declared by the user is a real setup; refusing a
+  network `knit_root` — it is user-local config, and redirecting to a share is what it is for.
 
 ### Files outside `.knit/` are view-only; deletes go by ref only
 `/api/file` is read-only, 2 MiB cap, NUL-byte sniff on the first 8 KiB. KB delete removes only the entry's own folder inside

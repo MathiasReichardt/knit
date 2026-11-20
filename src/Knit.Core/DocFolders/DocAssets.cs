@@ -1,4 +1,6 @@
 using System.Text.RegularExpressions;
+using Knit.Core.IO;
+using Knit.Core.Paths;
 
 namespace Knit.Core.DocFolders;
 
@@ -23,11 +25,12 @@ public static class DocAssets
         if (string.Equals(oldDir, newDir, StringComparison.OrdinalIgnoreCase) || !File.Exists(newDoc)) return [];
 
         var moves = new List<(string, string)>();
-        foreach (var name in SiblingTargets(File.ReadAllText(newDoc)))
+        foreach (var name in SiblingTargets(AtomicFile.ReadAllText(newDoc)))
         {
             var from = Path.Combine(oldDir, name);
             var to = Path.Combine(newDir, name);
             if (!File.Exists(from) || File.Exists(to)) continue;
+            if (PathContainment.SymlinkInKnitTree(from) is not null || PathContainment.SymlinkInKnitTree(to) is not null) continue;
             File.Move(from, to);
             moves.Add((from, to));
         }

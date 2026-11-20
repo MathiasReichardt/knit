@@ -2,6 +2,7 @@ using Knit.Core.Designs;
 using Knit.Core.Discovery;
 using Knit.Core.Paths;
 using Knit.Core.Result;
+using Knit.Core.IO;
 
 namespace Knit.Core.Refs;
 
@@ -61,7 +62,7 @@ public static class RefResolver
         // duplicate next to the existing `NNNN-real-slug.md` file.
         if (r.Bucket == Bucket.Adr && Directory.Exists(bucketDir))
         {
-            var matches = Directory.EnumerateFiles(bucketDir, $"{r.Slug}*.md").ToList();
+            var matches = KnitDirectory.EnumerateFiles(bucketDir, $"{r.Slug}*.md").ToList();
             if (matches.Count > 0)
             {
                 var fullSlug = System.IO.Path.GetFileNameWithoutExtension(matches[0]);

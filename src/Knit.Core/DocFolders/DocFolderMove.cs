@@ -1,3 +1,5 @@
+using Knit.Core.IO;
+
 namespace Knit.Core.DocFolders;
 
 /// <summary>One sub-doc that travelled with a folder-form move.
@@ -42,12 +44,14 @@ public static class DocFolderMove
             var oldFolder = Path.GetDirectoryName(oldPath)!;
             var newFolder = Path.GetDirectoryName(newPath)!;
             // Capture sub-docs before the move — afterwards the old folder is gone.
+            SymlinkRefusedException.ThrowIfAny(oldFolder, newFolder);
             var subs = CollectSubDocs(oldFolder, newFolder, indexFileName);
             Directory.CreateDirectory(Path.GetDirectoryName(newFolder)!);
             Directory.Move(oldFolder, newFolder);
             return new DocFolderMoveResult(oldPath, newPath, true, subs, []);
         }
 
+        SymlinkRefusedException.ThrowIfAny(oldPath, newPath);
         Directory.CreateDirectory(Path.GetDirectoryName(newPath)!);
         File.Move(oldPath, newPath);
         return new DocFolderMoveResult(oldPath, newPath, false, [], DocAssets.Carry(oldPath, newPath));
@@ -57,7 +61,7 @@ public static class DocFolderMove
     {
         var list = new List<DocSubMove>();
         var rootReadme = Path.GetFullPath(Path.Combine(oldFolder, DocFolder.ReadmeFileName));
-        foreach (var file in Directory.EnumerateFiles(oldFolder, "*.md", SearchOption.AllDirectories))
+        foreach (var file in KnitDirectory.EnumerateFiles(oldFolder, "*.md", recursive: true))
         {
             var name = Path.GetFileName(file);
             if (string.Equals(name, indexFileName, StringComparison.OrdinalIgnoreCase))

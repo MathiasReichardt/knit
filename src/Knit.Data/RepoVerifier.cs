@@ -248,7 +248,7 @@ public static class RepoVerifier
                 // broken. `knit link` validates what it can at write time.
                 if (ExternalRefs.IsExternal(row.Rel)) continue;
                 var abs = Path.GetFullPath(Path.Combine(sourceDir, row.TargetPath));
-                if (!File.Exists(abs)) broken.Add(new BrokenLink(sourceFile, row, abs));
+                if (!LinkTargetExists(root, abs)) broken.Add(new BrokenLink(sourceFile, row, abs));
             }
         }
         foreach (var file in KbLayout.EnumerateArtifactFiles(root))
@@ -258,7 +258,7 @@ public static class RepoVerifier
             {
                 if (ExternalRefs.IsExternal(row.Rel)) continue;
                 var abs = Path.GetFullPath(Path.Combine(KbLayout.ArtifactSourceDir(file), row.TargetPath));
-                if (!File.Exists(abs)) broken.Add(new BrokenLink(file, row, abs));
+                if (!LinkTargetExists(root, abs)) broken.Add(new BrokenLink(file, row, abs));
             }
         }
         return broken;
@@ -283,7 +283,7 @@ public static class RepoVerifier
                 if (!LinkPath.LooksLikeItemTarget(row.TargetPath)) continue;
                 if (LinkPath.ItemIdFromTarget(row.TargetPath) is not null) continue; // resolves fine
                 var abs = Path.GetFullPath(Path.Combine(sourceDir, row.TargetPath));
-                if (!File.Exists(abs)) continue; // already a BrokenLink — don't double-report
+                if (NetworkPath.Is(abs) || !File.Exists(abs)) continue; // already a BrokenLink — don't double-report
                 malformed.Add(new MalformedItemLink(sourceFile, row, LinkPath.CandidateIdFromTarget(row.TargetPath) ?? string.Empty));
             }
         }
@@ -407,7 +407,7 @@ public static class RepoVerifier
                 continue;
             }
             var readme = ProjectsLayout.ReadmePath(root, item.Project);
-            if (!File.Exists(readme))
+            if (!LinkTargetExists(root, readme))
                 issues.Add(new ProjectPointerIssue(file, item.Id, item.Type, item.Project,
                     $"dangling doc-folder slug — no file at {readme}"));
         }
@@ -467,10 +467,10 @@ public static class RepoVerifier
         {
             var dir = ProjectsLayout.MilestonesDir(root, project);
             if (!Directory.Exists(dir)) continue;
-            foreach (var sub in Directory.EnumerateDirectories(dir))
+            foreach (var sub in KnitDirectory.EnumerateDirectories(dir))
                 findings.Add(new MalformedMilestone(sub,
                     "sub-folder under milestones/ — milestones are flat <slug>.md files"));
-            foreach (var file in Directory.EnumerateFiles(dir))
+            foreach (var file in KnitDirectory.EnumerateFiles(dir))
             {
                 if (!file.EndsWith(".md", StringComparison.OrdinalIgnoreCase))
                 {
@@ -635,10 +635,10 @@ public static class RepoVerifier
         var itemsDir = RepoDiscovery.ItemsDir(root);
         if (!Directory.Exists(itemsDir)) return results;
 
-        foreach (var file in Directory.EnumerateFiles(itemsDir, "*.md", SearchOption.TopDirectoryOnly))
+        foreach (var file in KnitDirectory.EnumerateFiles(itemsDir, "*.md"))
             CheckEntry(file, ItemLayout.EntryName(file));
 
-        foreach (var dir in Directory.EnumerateDirectories(itemsDir))
+        foreach (var dir in KnitDirectory.EnumerateDirectories(itemsDir))
             results.Add(new InvalidItemFile(dir,
                 "a folder in items/ — items are flat <id>-<slug>.md files; nothing in it loads or shows in list/tree"));
         return results;
@@ -710,7 +710,7 @@ public static class RepoVerifier
                     .Concat(DesignsLayout.CompletedDesignDocs(root))
                     .Select(Path.GetFullPath),
                 StringComparer.OrdinalIgnoreCase);
-            foreach (var file in Directory.EnumerateFiles(designsDir, "*.md", SearchOption.AllDirectories))
+            foreach (var file in KnitDirectory.EnumerateFiles(designsDir, "*.md", recursive: true))
             {
                 if (visible.Contains(Path.GetFullPath(file))) continue;
                 results.Add(new StrayFile(file,
@@ -722,7 +722,7 @@ public static class RepoVerifier
         var kbDir = KbLayout.KbDir(root);
         if (Directory.Exists(kbDir))
         {
-            foreach (var file in Directory.EnumerateFiles(kbDir, "*.md", SearchOption.AllDirectories))
+            foreach (var file in KnitDirectory.EnumerateFiles(kbDir, "*.md", recursive: true))
             {
                 var rel = Path.GetRelativePath(kbDir, file).Replace('\\', '/');
                 var segs = rel.Split('/');
@@ -748,7 +748,7 @@ public static class RepoVerifier
         {
             // Project docs live one folder per slug — a file directly at the
             // projects/ root belongs to no project and never shows anywhere.
-            foreach (var file in Directory.EnumerateFiles(projectsDir))
+            foreach (var file in KnitDirectory.EnumerateFiles(projectsDir))
                 results.Add(new StrayFile(file,
                     "directly under projects/ with no project folder — project docs live in projects/<slug>/"));
         }
@@ -760,12 +760,38 @@ public static class RepoVerifier
 
         var knitDir = RepoDiscovery.KnitDir(root);
         if (Directory.Exists(knitDir))
-            foreach (var file in Directory.EnumerateFiles(knitDir, $"{AtomicFile.TempPrefix}*{AtomicFile.TempSuffix}",
-                         SearchOption.AllDirectories))
+            foreach (var file in KnitDirectory.EnumerateFiles(knitDir, $"{AtomicFile.TempPrefix}*{AtomicFile.TempSuffix}", recursive: true))
                 results.Add(new StrayFile(file,
                     "left by a write that was interrupted before it finished — the file beside it is intact; safe to delete"));
 
+        foreach (var link in KnitLinks(knitDir))
+            results.Add(new StrayFile(link,
+                "a symlink or junction — knit never reads, writes or lists through one, so what it points to " +
+                "shows nowhere; replace it with the real file or folder"));
+
         return results;
+    }
+
+    /// <summary>Every symlink / junction under <c>.knit/</c>, <c>.knit</c> itself
+    /// included — the entries <see cref="KnitDirectory"/> leaves out. Not descended into.</summary>
+    private static IEnumerable<string> KnitLinks(string knitDir)
+    {
+        if (!Directory.Exists(knitDir)) yield break;
+        if (PathContainment.SymlinkInKnitTree(knitDir) is { } top) { yield return top; yield break; }
+        var all = new EnumerationOptions { AttributesToSkip = 0, IgnoreInaccessible = true };
+        var pending = new Stack<string>([knitDir]);
+        while (pending.Count > 0)
+        {
+            var dir = pending.Pop();
+            foreach (var entry in Directory.EnumerateFileSystemEntries(dir, "*", all).Order(StringComparer.Ordinal))
+            {
+                FileAttributes attrs;
+                try { attrs = File.GetAttributes(entry); }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { continue; }
+                if ((attrs & FileAttributes.ReparsePoint) != 0) yield return entry;
+                else if ((attrs & FileAttributes.Directory) != 0) pending.Push(entry);
+            }
+        }
     }
 
     /// <summary>
@@ -794,7 +820,7 @@ public static class RepoVerifier
         foreach (var dir in dirs.Where(Directory.Exists))
         {
             var inItems = dir == itemsDir;
-            var files = Directory.EnumerateFiles(dir, "*", inItems ? SearchOption.TopDirectoryOnly : SearchOption.AllDirectories);
+            var files = KnitDirectory.EnumerateFiles(dir, "*", recursive: !inItems);
             foreach (var file in files.Select(Path.GetFullPath))
             {
                 if (file.EndsWith(".md", StringComparison.OrdinalIgnoreCase)) continue;
@@ -856,7 +882,7 @@ public static class RepoVerifier
         var knitDir = RepoDiscovery.KnitDir(root);
         if (!Directory.Exists(knitDir)) return [];
         var results = new List<SvgFinding>();
-        foreach (var file in Directory.EnumerateFiles(knitDir, "*.svg", SearchOption.AllDirectories).Order(StringComparer.Ordinal))
+        foreach (var file in KnitDirectory.EnumerateFiles(knitDir, "*.svg", recursive: true).Order(StringComparer.Ordinal))
         {
             string text;
             try { text = AtomicFile.ReadAllText(file); }
@@ -1436,7 +1462,7 @@ public static class RepoVerifier
         foreach (var file in DesignsLayout.CompletedDesignDocs(root)) yield return file;
         var projectsDir = ProjectsLayout.ProjectsDir(root);
         if (!Directory.Exists(projectsDir)) yield break;
-        foreach (var file in Directory.EnumerateFiles(projectsDir, "*.md", SearchOption.AllDirectories).Order(StringComparer.Ordinal))
+        foreach (var file in KnitDirectory.EnumerateFiles(projectsDir, "*.md", recursive: true).Order(StringComparer.Ordinal))
             yield return file;
     }
 
@@ -1568,6 +1594,11 @@ public static class RepoVerifier
         }
         return false;
     }
+
+    /// <summary>A target named by repo content: a network path outside the
+    /// root counts as missing without being probed — see <see cref="NetworkPath"/>.</summary>
+    private static bool LinkTargetExists(string root, string abs) =>
+        (!NetworkPath.Is(abs) || IsUnder(Path.GetFullPath(root), abs)) && File.Exists(abs);
 
     private static bool IsUnder(string root, string candidate)
     {

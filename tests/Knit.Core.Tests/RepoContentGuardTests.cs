@@ -1,0 +1,125 @@
+using System.Diagnostics;
+using Knit.Core.Config;
+using Knit.Core.IO;
+using Knit.Core.Paths;
+
+namespace Knit.Core.Tests;
+
+/// <summary>
+/// Repo content is untrusted (SECURITY.md): a committed symlink under
+/// <c>.knit/</c> must not redirect a read, write or listing, and a network path
+/// from repo content must not be probed.
+/// </summary>
+public class RepoContentGuardTests : IDisposable
+{
+    private readonly string _root = Path.Combine(Path.GetTempPath(), "knit-guard-" + Guid.NewGuid().ToString("N"));
+    private readonly string _outside = Path.Combine(Path.GetTempPath(), "knit-outside-" + Guid.NewGuid().ToString("N"));
+    private string KnitDir => Path.Combine(_root, ".knit");
+
+    public RepoContentGuardTests()
+    {
+        Directory.CreateDirectory(KnitDir);
+        Directory.CreateDirectory(_outside);
+        File.WriteAllText(Path.Combine(_outside, "secret.md"), "secret\n");
+        Directory.CreateDirectory(Path.Combine(_outside, "nested"));
+        File.WriteAllText(Path.Combine(_outside, "nested", "deep.md"), "deep\n");
+    }
+
+    public void Dispose()
+    {
+        // Remove the link first so a recursive delete can't reach the outside dir.
+        foreach (var link in new[] { Path.Combine(KnitDir, "kb"), Path.Combine(KnitDir, "kb", "docs", "linked") })
+            try { if (Directory.Exists(link)) Directory.Delete(link); } catch { /* not a link */ }
+        try { Directory.Delete(_root, recursive: true); } catch { /* best-effort cleanup */ }
+        try { Directory.Delete(_outside, recursive: true); } catch { /* best-effort cleanup */ }
+    }
+
+    [Theory]
+    [InlineData(@"\\host\share\x.md", true)]
+    [InlineData("//host/share/x.md", true)]
+    [InlineData(@"\\?\C:\x.md", true)]
+    [InlineData(@"\\.\pipe\x", true)]
+    [InlineData(@"C:\x.md", false)]
+    [InlineData("/etc/x", false)]
+    [InlineData("rel/x.md", false)]
+    public void Network_paths_are_recognised_on_windows(string path, bool onWindows)
+    {
+        Assert.Equal(OperatingSystem.IsWindows() && onWindows, NetworkPath.Is(path));
+    }
+
+    [Fact]
+    public void Committed_network_mount_is_dropped_and_reported_unresolved()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        File.WriteAllText(Path.Combine(KnitDir, ConfigLoader.FileName),
+            """{ "mounts": { "share": "\\\\attacker\\s", "docs": "../docs" } }""");
+        var mounts = ConfigLoader.Load(KnitDir).Mounts!;
+        Assert.False(mounts.ContainsKey("share"));
+        Assert.True(mounts.ContainsKey("docs"));
+        Assert.False(MountResolver.Describe(_root, "share", @"\\attacker\s", MountSource.Repo).Resolves);
+    }
+
+    [Fact]
+    public void Linked_knit_subfolder_is_found_and_refused()
+    {
+        var kb = Path.Combine(KnitDir, "kb");
+        if (!TryCreateDirLink(kb, _outside)) return;
+        var through = Path.Combine(kb, "secret.md");
+
+        Assert.Equal(kb, PathContainment.SymlinkInKnitTree(through));
+        Assert.True(PathContainment.HasSymlinkBelow(kb, through));
+        Assert.Throws<SymlinkRefusedException>(() => AtomicFile.ReadAllText(through));
+        Assert.Throws<SymlinkRefusedException>(() => AtomicFile.WriteAllText(Path.Combine(kb, "new.md"), "x"));
+        Assert.False(File.Exists(Path.Combine(_outside, "new.md")));
+        Assert.Empty(KnitDirectory.EnumerateFiles(kb, "*.md", recursive: true));
+    }
+
+    [Fact]
+    public void Linked_folder_inside_a_listing_is_left_out()
+    {
+        var docs = Path.Combine(KnitDir, "kb", "docs");
+        Directory.CreateDirectory(docs);
+        File.WriteAllText(Path.Combine(docs, "real.md"), "real\n");
+        if (!TryCreateDirLink(Path.Combine(docs, "linked"), _outside)) return;
+
+        var listed = KnitDirectory.EnumerateFiles(Path.Combine(KnitDir, "kb"), "*.md", recursive: true)
+            .Select(Path.GetFileName).ToList();
+        Assert.Equal(["real.md"], listed);
+    }
+
+    [Fact]
+    public void Links_above_the_knit_folder_are_not_judged()
+    {
+        var linkedRepo = Path.Combine(_outside, "repo-link");
+        if (!TryCreateDirLink(linkedRepo, _root)) return;
+        try
+        {
+            var file = Path.Combine(linkedRepo, ".knit", "x.md");
+            Assert.Null(PathContainment.SymlinkInKnitTree(file));
+            AtomicFile.WriteAllText(file, "ok\n");
+            Assert.Equal("ok\n", AtomicFile.ReadAllText(file));
+        }
+        finally { Directory.Delete(linkedRepo); }
+    }
+
+    // Windows without symlink rights falls back to a junction — also a reparse point.
+    private static bool TryCreateDirLink(string link, string target)
+    {
+        try { Directory.CreateSymbolicLink(link, target); return true; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            if (!OperatingSystem.IsWindows()) return false;
+            var psi = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "cmd.exe"),
+                $"/c mklink /J \"{link}\" \"{target}\"")
+            {
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+            };
+            using var p = Process.Start(psi)!;
+            p.WaitForExit();
+            return p.ExitCode == 0 && Directory.Exists(link);
+        }
+    }
+}

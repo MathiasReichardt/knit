@@ -1,4 +1,5 @@
 using System.Runtime.CompilerServices;
+using Knit.Core.IO;
 
 namespace Knit.Core.Discovery;
 
@@ -18,7 +19,7 @@ public static class ItemLayout
     {
         if (ListingProbe.Value is { } count) count.Value++;
         return Directory.Exists(itemsDir)
-            ? Directory.EnumerateFiles(itemsDir, "*.md", SearchOption.TopDirectoryOnly)
+            ? KnitDirectory.EnumerateFiles(itemsDir, "*.md")
             : [];
     }
 

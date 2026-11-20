@@ -2,6 +2,7 @@ using Knit.Core.Domain;
 using Knit.Core.Frontmatter;
 using Knit.Core.Paths;
 using Knit.Core.Projects;
+using Knit.Core.IO;
 
 namespace Knit.Data;
 
@@ -53,7 +54,7 @@ public static class ProjectRemover
             childIds,
             dangling,
             ProjectsLayout.MilestoneFiles(root, slug).Count,
-            folderExists ? Directory.EnumerateFiles(dir, "*", SearchOption.AllDirectories).Count() : 0,
+            folderExists ? KnitDirectory.EnumerateFiles(dir, "*", recursive: true).Count() : 0,
             folderExists);
     }
 
@@ -162,7 +163,7 @@ public static class ProjectRemover
             return (false, 0, 0);
 
         var milestones = ProjectsLayout.MilestoneFiles(root, slug).Count;
-        var files = Directory.EnumerateFiles(dir, "*", SearchOption.AllDirectories).Count();
+        var files = KnitDirectory.EnumerateFiles(dir, "*", recursive: true).Count();
         Directory.Delete(dir, recursive: true);
         return (true, milestones, files);
     }

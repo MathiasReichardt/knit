@@ -76,6 +76,16 @@ public class WebApiPathEscapeTests
 
             var rename = await PostJson(http, "/api/kb/rename", new KbRenameRequestDto("doc:../../../leak", "x"));
             Assert.Equal(HttpStatusCode.BadRequest, rename.StatusCode);
+
+            // Relink rewrites the file it is given: only one under .knit/.
+            var bait = Path.Combine(root, "leak.md");
+            File.WriteAllText(bait, "[x](gone/manual.md)\n");
+            foreach (var source in new[] { "leak.md", ".knit/../leak.md", bait })
+            {
+                var res = await PostJson(http, "/api/doctor/relink", new RelinkRequestDto(source, "gone/manual.md"));
+                Assert.Equal(HttpStatusCode.BadRequest, res.StatusCode);
+            }
+            Assert.Equal("[x](gone/manual.md)\n", File.ReadAllText(bait));
         }
         finally
         {
