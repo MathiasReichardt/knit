@@ -133,7 +133,7 @@ public sealed class ItemStore
     private Item Load(string file)
     {
         var bytes = AtomicFile.ReadAllBytes(file);
-        var item = Parse(bytes);
+        var item = _itemFile.Read(AtomicFile.Decode(bytes, file));
         _read.TryAdd(item.Id, (SHA256.HashData(bytes), item));
         return item;
     }

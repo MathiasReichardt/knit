@@ -23,7 +23,7 @@ There is no guaranteed support or fix timeline.
 - **Repo content is treated as untrusted:** rendered markdown is sanitized,
   Mermaid diagrams render in strict mode, a Content-Security-Policy limits what
   injected content can do, and file endpoints can't reach outside the Knit root
-  or into `.git/`.
+  and its declared mounts, or into `.git/`.
 
 ## Running Knit in a repo you don't trust
 
@@ -34,6 +34,8 @@ the repo commits can't make Knit:
   the repo's folder.
 - **follow a symlink or junction under `.knit/`:** Knit doesn't go through one;
   `knit verify` names each.
+- **mount your home, an absolute path or a folder above the repo:** only your
+  own config can.
 - **touch a network share:** a share path in the repo is never opened, so
   Windows never signs in to that host as you. A mount on a share works only
   from your own config, not the committed one.

@@ -1,5 +1,6 @@
 using Knit.Core.Designs;
 using Knit.Core.Discovery;
+using Knit.Core.DocFolders;
 using Knit.Core.Paths;
 using Knit.Core.Result;
 using Knit.Core.IO;
@@ -80,15 +81,12 @@ public static class RefResolver
         }
 
         var filePath = System.IO.Path.Combine(bucketDir, r.Slug + ".md");
-        if (File.Exists(filePath))
-            return OperationResult.Ok(new ResolvedRef(r, filePath, true));
+        if (KnitDirectory.FindFile(System.IO.Path.GetDirectoryName(filePath)!, System.IO.Path.GetFileName(filePath)) is { } flat)
+            return OperationResult.Ok(new ResolvedRef(r, flat, true));
 
-        if (r.Bucket.AllowsGrowToFolder())
-        {
-            var folderPath = System.IO.Path.Combine(bucketDir, r.Slug, "readme.md");
-            if (File.Exists(folderPath))
-                return OperationResult.Ok(new ResolvedRef(r, folderPath, true));
-        }
+        if (r.Bucket.AllowsGrowToFolder()
+            && KnitDirectory.FindFile(System.IO.Path.Combine(bucketDir, r.Slug), DocFolder.ReadmeFileName) is { } folderPath)
+            return OperationResult.Ok(new ResolvedRef(r, folderPath, true));
 
         return OperationResult.Ok(new ResolvedRef(r, filePath, false));
     }

@@ -52,6 +52,9 @@ public static class PathContainment
             // A missing segment means the rest can't exist either — stop walking.
             catch (FileNotFoundException) { break; }
             catch (DirectoryNotFoundException) { break; }
+            // Unreadable (EACCES): whether it is a link can't be told, so it is
+            // refused like one — a 400 for the caller, never a 500.
+            catch (UnauthorizedAccessException) { return true; }
         }
         return false;
     }

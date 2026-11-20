@@ -68,6 +68,20 @@ public class RepoContentGuardTests : IDisposable
         Assert.Throws<FileTooLargeException>(() => AtomicFile.ReadAllBytes(path));
     }
 
+    // Windows PowerShell 5.1's `>` writes UTF-16; read as UTF-8 it became an
+    // item with no id instead of a file named with its problem.
+    [Theory]
+    [InlineData(new byte[] { 0xFF, 0xFE })]
+    [InlineData(new byte[] { 0xFE, 0xFF })]
+    public void A_utf16_file_is_refused_with_how_to_fix_it(byte[] bom)
+    {
+        var path = Path.Combine(_outside, "utf16.md");
+        File.WriteAllBytes(path, [.. bom, .. System.Text.Encoding.Unicode.GetBytes("---\nid: x\n---\n")]);
+        var ex = Assert.Throws<Utf16FileException>(() => AtomicFile.ReadAllText(path));
+        Assert.Contains("UTF-8", ex.Message);
+        Assert.Contains(path, ex.Message);
+    }
+
     [Fact]
     public void Linked_knit_subfolder_is_found_and_refused()
     {

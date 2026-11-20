@@ -26,12 +26,15 @@ public static class AtomicFile
                && name.EndsWith(TempSuffix, StringComparison.Ordinal);
     }
 
-    public static string ReadAllText(string path) => Decode(ReadAllBytes(path));
+    public static string ReadAllText(string path) => Decode(ReadAllBytes(path), path);
 
     /// <summary>UTF-8, a leading BOM dropped — what <see cref="File.ReadAllText(string)"/> returns.</summary>
-    public static string Decode(byte[] bytes)
+    /// <exception cref="Utf16FileException">The bytes start with a UTF-16 byte-order mark.</exception>
+    public static string Decode(byte[] bytes, string? path = null)
     {
         var span = bytes.AsSpan();
+        if (span.StartsWith((ReadOnlySpan<byte>)[0xFF, 0xFE]) || span.StartsWith((ReadOnlySpan<byte>)[0xFE, 0xFF]))
+            throw new Utf16FileException(path);
         if (span.StartsWith(Encoding.UTF8.Preamble)) span = span[Encoding.UTF8.Preamble.Length..];
         return Encoding.UTF8.GetString(span);
     }

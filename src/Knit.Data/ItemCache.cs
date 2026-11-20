@@ -46,8 +46,8 @@ public sealed class ItemCache
     {
         lock (_gate)
         {
-            var files = Directory.Exists(_itemsDir) && !KnitDirectory.IsLinked(_itemsDir)
-                ? new DirectoryInfo(_itemsDir).EnumerateFiles("*.md", KnitDirectory.Options())
+            IEnumerable<FileInfo> files = Directory.Exists(_itemsDir) && !KnitDirectory.IsLinked(_itemsDir)
+                ? new DirectoryInfo(_itemsDir).EnumerateFiles("*.md", KnitDirectory.Options()).OrderBy(f => f.FullName, StringComparer.Ordinal)
                 : [];
             var next = new Dictionary<string, Entry>(StringComparer.Ordinal);
             var listed = new List<Entry>();
@@ -129,7 +129,7 @@ public sealed class ItemCache
 
         Item? item = null;
         string? error = null;
-        try { item = _itemFile.Read(AtomicFile.Decode(bytes)); }
+        try { item = _itemFile.Read(AtomicFile.Decode(bytes, file.FullName)); }
         catch (Exception ex) { error = ex.Message; }
         if (item is null)
         {

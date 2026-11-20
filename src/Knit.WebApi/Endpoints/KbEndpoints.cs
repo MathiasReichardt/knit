@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using Knit.Core.Config;
 using Knit.Core.Discovery;
+using Knit.Core.DocFolders;
 using Knit.Core.Frontmatter;
 using Knit.Core.IO;
 using Knit.Core.Ids;
@@ -469,7 +470,7 @@ public static class KbEndpoints
             var rel = Path.GetRelativePath(kbDir, dir).Replace('\\', '/');
 
             // grow-to-folder form: `<slug>/readme.md` represents an entry, not a folder.
-            var readme = Path.Combine(dir, "readme.md");
+            var readme = DocFolder.ReadmeIn(dir);
             if (File.Exists(readme) && TryRefFromPath(kbDir, readme, out var entryRef))
             {
                 var entryFm = store.ReadPath(readme)?.Frontmatter ?? new Dictionary<string, object?>();

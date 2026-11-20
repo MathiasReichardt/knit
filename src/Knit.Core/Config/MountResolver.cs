@@ -19,13 +19,15 @@ public sealed record MountShadow(MountSource Source, string DeclaredPath);
 /// False when the declared value is an absolute path: it still resolves here,
 /// but a committed config carrying it breaks on every other machine.
 /// </param>
+/// <param name="Refused">Why a committed value is not used, or null; such a mount never resolves.</param>
 public sealed record MountInfo(
     string Name,
     string DeclaredPath,
     string EffectivePath,
     MountSource Source,
     bool Resolves,
-    bool Portable)
+    bool Portable,
+    string? Refused = null)
 {
     /// <summary>
     /// Same-named declarations this one wins over, lowest layer first.
@@ -131,18 +133,44 @@ public static class MountResolver
     }
 
     public static MountInfo Describe(string root, string name, string declaredPath, MountSource source)
-        => Describe(root, name, declaredPath, source, refuseNetwork: source == MountSource.Repo);
+        => source == MountSource.Repo && CommittedRefusal(root, declaredPath) is { } refused
+            ? new MountInfo(name, declaredPath, declaredPath, source, Resolves: false, Portable: false, refused)
+            : Resolve(root, name, declaredPath, source);
 
-    // The effective config already holds no network mount from the committed
+    /// <summary>
+    /// Why the committed <c>config.json</c> may not declare this mount, or null.
+    /// That file is repo content, and the unauthenticated API serves files
+    /// inside any mount: an absolute, <c>~</c> or ancestor-of-the-repo path
+    /// there would open the user's home to whatever the repo committed. The
+    /// same path is fine from <c>config.local.json</c> or the user config.
+    /// </summary>
+    public static string? CommittedRefusal(string root, string declaredPath)
+    {
+        const string elsewhere = " — declare it with `knit mount add <name> <path> --local` or `--global`";
+        if (NetworkPath.Is(declaredPath)) return "a network path in the committed config is never opened" + elsewhere;
+        if (IsGlobalMountPath(declaredPath)) return "the committed config takes repo-relative mount paths only" + elsewhere;
+        try
+        {
+            var rootFull = Path.TrimEndingDirectorySeparator(Path.GetFullPath(root));
+            var effective = Path.TrimEndingDirectorySeparator(Path.GetFullPath(Path.Combine(rootFull, declaredPath)));
+            return PathContainment.IsContained(effective, rootFull)
+                ? "a committed mount may not contain the repo itself" + elsewhere
+                : null;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    // The effective config already holds no refused mount from the committed
     // layer (ConfigLoader drops them), so one that is left came from the user.
     private static MountInfo DescribeEffective(string root, string name, string declaredPath)
-        => Describe(root, name, declaredPath, MountSource.Repo, refuseNetwork: false);
+        => Resolve(root, name, declaredPath, MountSource.Repo);
 
-    private static MountInfo Describe(string root, string name, string declaredPath, MountSource source, bool refuseNetwork)
+    private static MountInfo Resolve(string root, string name, string declaredPath, MountSource source)
     {
         var rooted = IsGlobalMountPath(declaredPath);
-        if (refuseNetwork && NetworkPath.Is(declaredPath))
-            return new MountInfo(name, declaredPath, declaredPath, source, Resolves: false, Portable: false);
         string effective;
         try
         {

@@ -252,7 +252,10 @@ public static class ConfigKeys
     {
         var value = raw.Trim().Replace('\\', '/');
         if (value.Length == 0) return new ConfigParse(null, "must not be empty — use `knit config unset` to clear it");
-        if (Path.IsPathRooted(value)) return new ConfigParse(null, "must be relative to the repo root");
+        // A drive letter is rooted on Windows only; elsewhere `C:/x` would be a
+        // folder named `C:` in the repo.
+        if (Path.IsPathRooted(value) || Paths.PathSegments.HasDriveLetter(value))
+            return new ConfigParse(null, "must be relative to the repo root");
         var anchor = Path.GetFullPath(Path.Combine(Path.GetTempPath(), "repo"));
         var full = Path.GetFullPath(Path.Combine(anchor, value));
         return Paths.PathContainment.IsContained(anchor, full) && full != anchor

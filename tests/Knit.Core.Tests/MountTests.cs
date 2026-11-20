@@ -77,13 +77,53 @@ public class MountResolverTests : IDisposable
     }
 
     [Fact]
-    public void Absolute_value_resolves_but_is_not_portable()
+    public void Absolute_value_resolves_from_local_config_but_is_not_portable()
     {
         var target = _t.Sibling("elsewhere");
-        var info = MountResolver.Describe(_t.Root, "docs", target, MountSource.Repo);
+        var info = MountResolver.Describe(_t.Root, "docs", target, MountSource.Local);
 
         Assert.True(info.Resolves);
         Assert.False(info.Portable);
+        Assert.Null(info.Refused);
+    }
+
+    // The committed config is repo content and the API serves any mount:
+    // a cloned repo must not be able to mount the user's home.
+    [Theory]
+    [InlineData("~")]
+    [InlineData("~/.ssh")]
+    [InlineData("..")]
+    [InlineData("../..")]
+    [InlineData(".")]
+    [InlineData("//host/share")]
+    public void Committed_layer_refuses_a_path_that_can_reach_beyond_the_checkout_layout(string declared)
+    {
+        var info = MountResolver.Describe(_t.Root, "docs", declared, MountSource.Repo);
+
+        Assert.False(info.Resolves);
+        Assert.Contains("--local", info.Refused);
+    }
+
+    [Fact]
+    public void Committed_layer_refuses_an_absolute_path_and_the_effective_config_drops_it()
+    {
+        var target = _t.Sibling("elsewhere").Replace('\\', '/');
+        _t.Write(ConfigLoader.FileName, $$"""{ "mounts": { "abs": "{{target}}", "rel": "../elsewhere" } }""");
+
+        Assert.NotNull(MountResolver.Describe(_t.Root, "abs", target, MountSource.Repo).Refused);
+        var effective = ConfigLoader.Load(_t.KnitDir);
+        Assert.False(MountResolver.TryResolveDir(_t.Root, effective, "abs", out _, out _));
+        Assert.True(MountResolver.TryResolveDir(_t.Root, effective, "rel", out _, out _));
+    }
+
+    [Fact]
+    public void Local_layer_may_declare_what_the_committed_one_may_not()
+    {
+        _t.Write(ConfigLoader.LocalFileName, """{ "mounts": { "up": ".." } }""");
+
+        var effective = ConfigLoader.Load(_t.KnitDir);
+        Assert.True(MountResolver.TryResolveDir(_t.Root, effective, "up", out var dir, out _));
+        Assert.Equal(Path.GetDirectoryName(_t.Root), dir);
     }
 
     [Fact]

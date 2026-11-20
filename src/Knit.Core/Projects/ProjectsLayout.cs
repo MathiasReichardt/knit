@@ -1,4 +1,5 @@
 using Knit.Core.Discovery;
+using Knit.Core.DocFolders;
 using Knit.Core.IO;
 
 namespace Knit.Core.Projects;
@@ -26,7 +27,7 @@ public static class ProjectsLayout
         Path.Combine(ProjectsDir(repoRoot), slug);
 
     public static string ReadmePath(string repoRoot, string slug) =>
-        Path.Combine(ProjectDir(repoRoot, slug), ReadmeFileName);
+        DocFolder.ReadmeIn(ProjectDir(repoRoot, slug));
 
     public static string RoadmapPath(string repoRoot, string slug) =>
         Path.Combine(ProjectDir(repoRoot, slug), RoadmapFileName);

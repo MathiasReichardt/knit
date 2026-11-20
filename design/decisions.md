@@ -118,9 +118,11 @@ unexpected root is announced on stderr, not refused.
 - **Rejected:** `items/` as a second sentinel; refusing `$HOME` / create (non-git repos are supported — false positives).
 
 ### Mounts are named, read-only; sources store `mount:` + a mount-relative `path:`
-Mount paths are committed repo-relative; the mount is found lexically at write time, ambiguity is an error.
+Mount paths are committed repo-relative; the mount is found lexically at write time, ambiguity is an error. The
+committed layer refuses an absolute, `~`, network or repo-containing path; those come from local or user config only.
 - **Why:** external repos have their own history and the unauthenticated API must not be a write vector; mount-relative
-  storage makes a repoint one config change. Unlike `knit_root`, a mount follows the project's checkout layout.
+  storage makes a repoint one config change. Unlike `knit_root`, a mount follows the project's checkout layout. The API
+  serves files inside any mount, so a cloned repo must not be able to declare one over the user's home.
 - **Rejected:** literal `../` paths (repoint = rewrite all); covering mount detected at read time (ambient
   authorization, ambiguous on overlap); a prefixed `docs:path` string.
 

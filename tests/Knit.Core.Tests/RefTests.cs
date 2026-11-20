@@ -5,7 +5,7 @@ namespace Knit.Core.Tests;
 public class RefTests
 {
     [Theory]
-    [InlineData("item:0192f9b7-...", Bucket.Item, "0192f9b7-...")]
+    [InlineData("item:0192f9b7-aaaa", Bucket.Item, "0192f9b7-aaaa")]
     [InlineData("adr:0007", Bucket.Adr, "0007")]
     [InlineData("doc:architecture", Bucket.Doc, "architecture")]
     [InlineData("feature:user-mgmt", Bucket.Feature, "user-mgmt")]

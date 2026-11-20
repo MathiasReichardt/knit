@@ -1146,14 +1146,13 @@ public static class RepoVerifier
         foreach (var m in declared)
         {
             var count = counts.GetValueOrDefault(m.Name);
-            // A global mount is required to be absolute, so portability
-            // is not a defect there — and one that is missing on this machine
-            // is only this repo's problem if a source actually rides on it,
-            // otherwise every repo would warn about someone else's directory.
+            // A global mount missing on this machine is only this repo's
+            // problem if a source actually rides on it, otherwise every repo
+            // would warn about someone else's directory.
             var global = m.Source == MountSource.Global;
             var reason =
-                !m.Resolves ? (global && count == 0 ? null : "directory does not exist")
-                : !m.Portable && !global ? "absolute path is not portable to another machine"
+                m.Refused is not null ? m.Refused
+                : !m.Resolves ? (global && count == 0 ? null : "directory does not exist")
                 : null;
             rows.Add(new MountStatus(
                 m.Name,

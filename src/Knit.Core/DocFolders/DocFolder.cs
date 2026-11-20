@@ -1,3 +1,5 @@
+using Knit.Core.IO;
+
 namespace Knit.Core.DocFolders;
 
 /// <summary>
@@ -19,8 +21,12 @@ public static class DocFolder
     public static string FlatPath(string baseDir, string slug) =>
         Path.Combine(baseDir, slug + ".md");
 
+    /// <summary>The folder form's readme as it exists on disk (any letter case), else the canonical name.</summary>
     public static string FolderReadmePath(string baseDir, string slug) =>
-        Path.Combine(baseDir, slug, ReadmeFileName);
+        ReadmeIn(Path.Combine(baseDir, slug));
+
+    public static string ReadmeIn(string folder) =>
+        KnitDirectory.FindFile(folder, ReadmeFileName) ?? Path.Combine(folder, ReadmeFileName);
 
     /// <summary>True when a resolved path is the folder form's
     /// <c>readme.md</c>.</summary>
@@ -33,8 +39,7 @@ public static class DocFolder
     public static string? Resolve(string baseDir, string slug)
     {
         var flat = FlatPath(baseDir, slug);
-        if (File.Exists(flat)) return flat;
-        var folder = FolderReadmePath(baseDir, slug);
-        return File.Exists(folder) ? folder : null;
+        if (KnitDirectory.FindFile(Path.GetDirectoryName(flat)!, Path.GetFileName(flat)) is { } found) return found;
+        return KnitDirectory.FindFile(Path.Combine(baseDir, slug), ReadmeFileName);
     }
 }

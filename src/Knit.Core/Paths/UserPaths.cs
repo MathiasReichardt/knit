@@ -43,16 +43,28 @@ public static class UserPaths
             if (RuntimeInformation.IsOSPlatform(OSPlatform.OSX))
                 return Path.Combine(Home(), "Library", "Application Support", "knit");
 
+            // The XDG spec: a relative value is invalid and ignored — honoured,
+            // it would put the user config under whatever folder knit runs in.
             var xdg = Environment.GetEnvironmentVariable("XDG_CONFIG_HOME");
-            return string.IsNullOrWhiteSpace(xdg)
+            return string.IsNullOrWhiteSpace(xdg) || !Path.IsPathRooted(xdg)
                 ? Path.Combine(Home(), ".config", "knit")
                 : Path.Combine(xdg, "knit");
         }
     }
 
+    /// <summary>No usable home directory, so the user config has nowhere to live.</summary>
+    public sealed class NoHomeException()
+        : IOException($"no home directory (HOME is unset or relative) — set HOME, or {ConfigHomeVariable} to an absolute path");
+
     public static string GlobalConfigFile => Path.Combine(ConfigDir, "config.json");
 
-    private static string Home() => Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+    // A relative home would land the user config inside the current folder,
+    // possibly a repo that then commits it.
+    private static string Home()
+    {
+        var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        return Path.IsPathRooted(home) ? home : throw new NoHomeException();
+    }
 
     private static string Special(Environment.SpecialFolder folder)
     {

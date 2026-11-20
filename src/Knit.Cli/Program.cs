@@ -98,7 +98,7 @@ public static class Program
     private static int ReportInternal(Exception ex, string[] args)
     {
         var json = args.Contains("--json");
-        if (ex is Knit.Core.IO.SymlinkRefusedException) return Out.Error(ex.Message, ErrorCode.Conflict, json);
+        if (ex is Knit.Core.IO.SymlinkRefusedException or Knit.Core.Paths.UserPaths.NoHomeException) return Out.Error(ex.Message, ErrorCode.Conflict, json);
         var msg = $"{ex.GetType().Name}: {ex.Message}";
         var exit = Out.Error(msg, ErrorCode.Internal, json);
         if (Environment.GetEnvironmentVariable("KNIT_DEBUG") == "1")

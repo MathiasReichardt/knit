@@ -23,6 +23,8 @@ public class PathSegmentsTests
     [InlineData("C:x")]
     [InlineData(@"C:\x")]
     [InlineData("a\0b")]
+    [InlineData("milestones.")]
+    [InlineData("foo ")]
     public void IsName_rejects_what_could_leave_the_directory(string? s) => Assert.False(PathSegments.IsName(s));
 
     [Theory]
@@ -39,4 +41,12 @@ public class PathSegmentsTests
     [InlineData(@"a/..\..\x")]
     [InlineData("C:/x")]
     public void IsRelPath_rejects_escapes(string s) => Assert.False(PathSegments.IsRelPath(s));
+
+    [Theory]
+    [InlineData("C:x", true)]
+    [InlineData("c:/x", true)]
+    [InlineData("docs/status.md", false)]
+    [InlineData("1:x", false)]
+    public void HasDriveLetter_is_the_same_on_every_os(string s, bool expected) =>
+        Assert.Equal(expected, PathSegments.HasDriveLetter(s));
 }

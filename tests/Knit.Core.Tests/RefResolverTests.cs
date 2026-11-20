@@ -40,6 +40,24 @@ public class RefResolverTests : IDisposable
         Assert.Contains("storage.md", resolved.Path);
     }
 
+    // Listings match case-insensitively on every OS; on Linux the resolver
+    // used to build a literal `readme.md` and miss the README.md they showed.
+    [Fact]
+    public void Resolve_finds_an_upper_case_readme_and_flat_file_on_every_os()
+    {
+        var features = Path.Combine(_root, ".knit", "kb", "features");
+        Directory.CreateDirectory(Path.Combine(features, "billing"));
+        File.WriteAllText(Path.Combine(features, "billing", "README.md"), "x");
+        File.WriteAllText(Path.Combine(features, "Orders.MD"), "x");
+
+        var folder = RefResolver.Resolve(new Ref(Bucket.Feature, "billing"), _root).GetValueOrThrow();
+        Assert.True(folder.Exists);
+        Assert.True(File.Exists(folder.Path));
+        var flat = RefResolver.Resolve(new Ref(Bucket.Feature, "Orders"), _root).GetValueOrThrow();
+        Assert.True(flat.Exists);
+        Assert.True(File.Exists(flat.Path));
+    }
+
     [Fact]
     public void Resolve_folder_form_feature_readme()
     {

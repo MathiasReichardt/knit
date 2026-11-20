@@ -170,7 +170,7 @@ public static class ProjectDoc
         if (Path.IsPathRooted(relPath)) return ("", "doc path must be relative");
         foreach (var seg in rel.Split('/'))
         {
-            if (seg.Length == 0 || seg == "." || seg == "..")
+            if (!PathSegments.IsName(seg))
                 return ("", $"invalid doc path segment '{seg}'");
         }
         return (rel, null);

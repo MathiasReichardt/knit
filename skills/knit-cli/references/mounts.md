@@ -14,7 +14,10 @@ is in the `knit-kb` skill.
   name, so an override repoints one mount without restating the others).
   With `--global` it goes into the user-level config, for a directory every
   repo on the machine should see (one docs checkout used from several
-  projects); that path must be absolute or `~`-anchored.
+  projects); that path must be absolute or `~`-anchored. The committed file
+  takes only a repo-relative path that doesn't contain the repo (`../docs`,
+  not `/srv/docs`, `~/docs` or `..`); anything else goes in with `--local` or
+  `--global`, and a hand-edited one is listed as refused.
 - **Shadowing is legitimate, and listed rather than warned about.** A repo
   mount overriding a global one of the same name is the point ("here, `docs`
   is the vendored copy"); `mount list` shows the overridden row so it is
