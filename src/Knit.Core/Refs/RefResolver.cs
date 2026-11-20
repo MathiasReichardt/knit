@@ -62,7 +62,12 @@ public static class RefResolver
         // duplicate next to the existing `NNNN-real-slug.md` file.
         if (r.Bucket == Bucket.Adr && Directory.Exists(bucketDir))
         {
-            var matches = KnitDirectory.EnumerateFiles(bucketDir, $"{r.Slug}*.md").ToList();
+            // Two branches can each add a 0007-*: the exact slug wins, else ordinal
+            // order, never listing order, which differs per OS.
+            var matches = KnitDirectory.EnumerateFiles(bucketDir, $"{r.Slug}*.md")
+                .OrderBy(m => !string.Equals(System.IO.Path.GetFileNameWithoutExtension(m), r.Slug, StringComparison.OrdinalIgnoreCase))
+                .ThenBy(m => m, StringComparer.Ordinal)
+                .ToList();
             if (matches.Count > 0)
             {
                 var fullSlug = System.IO.Path.GetFileNameWithoutExtension(matches[0]);

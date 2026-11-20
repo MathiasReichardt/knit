@@ -65,7 +65,11 @@ public static class AtomicFile
         try
         {
             using (var stream = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            {
                 stream.Write(content);
+                // On disk before the rename: a crash must leave the old file, not an empty one.
+                stream.Flush(flushToDisk: true);
+            }
             Replace(temp, path);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

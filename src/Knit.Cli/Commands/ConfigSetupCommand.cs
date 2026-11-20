@@ -180,7 +180,8 @@ public static class ConfigSetupCommand
                         ? $"the default branch's worktree ({main})"
                         : $"the main checkout ({main})"
                     : null;
-                var prompt = new SelectionPrompt<string>().Title("Where does this checkout's knit state live?");
+                var prompt = new SelectionPrompt<string>().Title("Where does this checkout's knit state live?")
+                    .UseConverter(Markup.Escape); // a choice embeds the checkout path, which may hold [ ]
                 if (worktree is not null) prompt.AddChoice(worktree);
                 prompt.AddChoices(Pick, Own);
                 var choice = AnsiConsole.Prompt(prompt);

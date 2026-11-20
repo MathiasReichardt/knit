@@ -10,7 +10,7 @@ namespace Knit.Core.DocFolders;
 /// </summary>
 public static class DocAssets
 {
-    private static readonly Regex LinkRe = new(@"!?\[[^\]]*\]\(([^)\s]+)(?:\s+[^)]*)?\)", RegexOptions.Compiled);
+    private static readonly Regex LinkRe = new(@"!?\[[^\]]*\]\(([^)\s]+)(?:\s+[^)]*)?\)", RegexOptions.NonBacktracking);
 
     /// <summary>
     /// Call after the doc moved to <paramref name="newDoc"/>. Moves each sibling

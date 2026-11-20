@@ -1,4 +1,5 @@
 using System.IO.Hashing;
+using Knit.Core.IO;
 using Knit.Data;
 
 namespace Knit.WebApi;
@@ -15,7 +16,7 @@ public static class Etag
     public static string OfFile(string? path)
     {
         if (path is null || !File.Exists(path)) return "\"0\"";
-        var hash = XxHash64.HashToUInt64(File.ReadAllBytes(path));
+        var hash = XxHash64.HashToUInt64(AtomicFile.ReadAllBytes(path));
         return $"\"{hash:x16}\"";
     }
 

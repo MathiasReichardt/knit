@@ -632,4 +632,27 @@ public class MoveVerifyRelinkTests
         Assert.Contains($"{alphaEntry}.md", fixedContent);
         Assert.DoesNotContain("wrong-slug", fixedContent);
     }
+
+    [Fact]
+    public void Verify_names_a_locked_file_and_still_runs_every_other_check()
+    {
+        // Only Windows has an exclusive lock a test can take.
+        if (!OperatingSystem.IsWindows()) return;
+        using var root = new TempKnitRoot();
+        Init(root);
+        Assert.Equal(0, root.Run("add", "task", "x").ExitCode);
+        Assert.Equal(0, root.Run("kb", "add", "doc", "locked").ExitCode);
+        var item = ItemFixtures.FirstItemFile(root);
+        var doc = Path.Combine(root.Path, ".knit", "kb", "docs", "locked.md");
+
+        string stdout;
+        using (new FileStream(item, FileMode.Open, FileAccess.Read, FileShare.None))
+        using (new FileStream(doc, FileMode.Open, FileAccess.Read, FileShare.None))
+            stdout = root.Run("verify", "--json").Stdout;
+
+        var json = JsonDocument.Parse(stdout).RootElement;
+        Assert.Contains(json.GetProperty("invalid_items").EnumerateArray(), f => f.ToString().Contains("unreadable"));
+        Assert.Contains(json.GetProperty("stray_files").EnumerateArray(),
+            f => f.ToString().Contains("unreadable") && f.ToString().Contains("locked.md"));
+    }
 }

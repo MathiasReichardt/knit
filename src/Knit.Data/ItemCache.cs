@@ -97,7 +97,8 @@ public sealed class ItemCache
                 var file = new FileInfo(entry.Path);
                 if (!file.Exists) continue;
                 var (fresh, stable) = Load(file);
-                if (fresh is null || fresh.Hash.AsSpan().SequenceEqual(entry.Hash)) continue;
+                // An unreadable file (empty hash) says nothing about the entry.
+                if (fresh is null || fresh.Hash.Length == 0 || fresh.Hash.AsSpan().SequenceEqual(entry.Hash)) continue;
                 stale.Add(entry.Path);
                 if (stable) _entries[entry.Path] = fresh;
                 else _entries.Remove(entry.Path);
@@ -118,6 +119,13 @@ public sealed class ItemCache
         try { bytes = _readBytes(file.FullName); }
         catch (FileNotFoundException) { return (null, false); }
         catch (DirectoryNotFoundException) { return (null, false); }
+        // Locked, denied, a link: one bad file must not fail every request.
+        // Never stable, so the next request reads it again.
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"warning: failed to read {file.FullName}: {ex.Message}");
+            return (new Entry(file.FullName, mtime, size, checkedAt, [], null, $"unreadable: {ex.Message}"), false);
+        }
 
         Item? item = null;
         string? error = null;

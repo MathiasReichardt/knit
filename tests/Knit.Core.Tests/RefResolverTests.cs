@@ -65,6 +65,16 @@ public class RefResolverTests : IDisposable
     }
 
     [Fact]
+    public void Resolve_adr_prefix_with_two_matches_picks_the_same_file_on_every_os()
+    {
+        var adrs = Path.Combine(_root, ".knit", "kb", "adrs");
+        File.WriteAllText(Path.Combine(adrs, "0007-b-later.md"), "x");
+        File.WriteAllText(Path.Combine(adrs, "0007-a-earlier.md"), "x");
+        Assert.EndsWith("0007-a-earlier.md", RefResolver.Resolve(new Ref(Bucket.Adr, "0007"), _root).GetValueOrThrow().Path);
+        Assert.EndsWith("0007-b-later.md", RefResolver.Resolve(new Ref(Bucket.Adr, "0007-b-later"), _root).GetValueOrThrow().Path);
+    }
+
+    [Fact]
     public void Resolve_missing_returns_unresolved()
     {
         var resolved = RefResolver.Resolve(new Ref(Bucket.Feature, "ghost"), _root).GetValueOrThrow();

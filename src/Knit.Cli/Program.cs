@@ -10,9 +10,11 @@ public static class Program
 {
     public static int Main(string[] args)
     {
+        // No console attached (a service, a detached pipe) throws here; output still works.
         if (OperatingSystem.IsWindows())
         {
-            Console.OutputEncoding = Encoding.UTF8;
+            try { Console.OutputEncoding = Encoding.UTF8; }
+            catch (IOException) { }
         }
 
         ConfigureAnsi(args);

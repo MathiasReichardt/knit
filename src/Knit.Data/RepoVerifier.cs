@@ -239,7 +239,7 @@ public static class RepoVerifier
         foreach (var sourceFile in store.AllItemFiles())
         {
             var sourceDir = Path.GetDirectoryName(sourceFile)!;
-            var content = AtomicFile.ReadAllText(sourceFile);
+            if (TryRead(sourceFile) is not { } content) continue;
             foreach (var row in LinksTable.Parse(content))
             {
                 // Branch / Repo / PR point outside the repo — a URL or a name
@@ -253,7 +253,7 @@ public static class RepoVerifier
         }
         foreach (var file in KbLayout.EnumerateArtifactFiles(root))
         {
-            var content = AtomicFile.ReadAllText(file);
+            if (TryRead(file) is not { } content) continue;
             foreach (var row in LinksTable.Parse(content))
             {
                 if (ExternalRefs.IsExternal(row.Rel)) continue;
@@ -277,7 +277,7 @@ public static class RepoVerifier
         foreach (var sourceFile in store.AllItemFiles())
         {
             var sourceDir = Path.GetDirectoryName(sourceFile)!;
-            var content = AtomicFile.ReadAllText(sourceFile);
+            if (TryRead(sourceFile) is not { } content) continue;
             foreach (var row in LinksTable.Parse(content))
             {
                 if (!LinkPath.LooksLikeItemTarget(row.TargetPath)) continue;
@@ -301,7 +301,7 @@ public static class RepoVerifier
 
         void CheckOne(string file)
         {
-            var content = AtomicFile.ReadAllText(file);
+            if (TryRead(file) is not { } content) return;
             var (fm, body) = SplitFrontmatter(content);
             if (fm.Length == 0) return;
             var fields = yaml.Parse(fm);
@@ -347,7 +347,8 @@ public static class RepoVerifier
         var dangling = new List<DanglingOrigin>();
         foreach (var file in KbLayout.EnumerateArtifactFiles(root))
         {
-            var (fm, _) = SplitFrontmatter(AtomicFile.ReadAllText(file));
+            if (TryRead(file) is not { } text) continue;
+            var (fm, _) = SplitFrontmatter(text);
             if (fm.Length == 0) continue;
             var fields = yaml.Parse(fm);
             if (!fields.TryGetValue("origin", out var v)) continue;
@@ -712,7 +713,12 @@ public static class RepoVerifier
                 StringComparer.OrdinalIgnoreCase);
             foreach (var file in KnitDirectory.EnumerateFiles(designsDir, "*.md", recursive: true))
             {
-                if (visible.Contains(Path.GetFullPath(file))) continue;
+                if (visible.Contains(Path.GetFullPath(file)))
+                {
+                    if (Unreadable(file) is { } why)
+                        results.Add(new StrayFile(file, $"unreadable: {why} — left out of every other check"));
+                    continue;
+                }
                 results.Add(new StrayFile(file,
                     "won't appear in 'design list' — active designs must be <slug>-design.md at the " +
                     "designs/ root; archived ones live under completed/<slug>/"));
@@ -740,6 +746,8 @@ public static class RepoVerifier
                     results.Add(new StrayFile(file,
                         $"under unknown KB bucket folder '{segs[0]}' (valid: adrs, docs, features, logs, " +
                         "ideas, sources) — absent from the KB browser"));
+                else if (Unreadable(file) is { } why)
+                    results.Add(new StrayFile(file, $"unreadable: {why} — left out of every other check"));
             }
         }
 
@@ -1031,7 +1039,8 @@ public static class RepoVerifier
         var groups = new Dictionary<(string Bucket, string Id), List<string>>();
         foreach (var file in KbLayout.EnumerateArtifactFiles(root))
         {
-            var (fm, _) = SplitFrontmatter(AtomicFile.ReadAllText(file));
+            if (TryRead(file) is not { } text) continue;
+            var (fm, _) = SplitFrontmatter(text);
             if (fm.Length == 0) continue;
             var fields = yaml.Parse(fm);
             var id = fields.TryGetValue("id", out var raw) ? raw?.ToString()?.Trim() : null;
@@ -1093,7 +1102,8 @@ public static class RepoVerifier
 
     private static string? ReadField(string path, IFrontmatterSerializer yaml, string field)
     {
-        var (fm, _) = SplitFrontmatter(AtomicFile.ReadAllText(path));
+        if (TryRead(path) is not { } text) return null;
+        var (fm, _) = SplitFrontmatter(text);
         if (fm.Length == 0) return null;
         var value = yaml.Parse(fm).TryGetValue(field, out var raw) ? raw?.ToString()?.Trim() : null;
         return string.IsNullOrEmpty(value) ? null : value;
@@ -1219,7 +1229,8 @@ public static class RepoVerifier
         foreach (var file in KbLayout.EnumerateArtifactFiles(root))
         {
             if (!file.StartsWith(sourcesDir, StringComparison.OrdinalIgnoreCase)) continue;
-            var (fm, _) = SplitFrontmatter(AtomicFile.ReadAllText(file));
+            if (TryRead(file) is not { } text) continue;
+            var (fm, _) = SplitFrontmatter(text);
             if (fm.Length == 0) continue;
             yield return (file, yaml.Parse(fm));
         }
@@ -1249,7 +1260,8 @@ public static class RepoVerifier
     }
 
     internal static readonly Regex CodeSpanRe = new(@"`([^`\n]+)`", RegexOptions.Compiled);
-    internal static readonly Regex LinkRe = new(@"(!?)\[[^\]]*\]\(([^)\s]+)(?:\s+[^)]*)?\)", RegexOptions.Compiled);
+    // Linear time: backtracking is quadratic in a long line of unclosed links.
+    internal static readonly Regex LinkRe = new(@"(!?)\[[^\]]*\]\(([^)\s]+)(?:\s+[^)]*)?\)", RegexOptions.NonBacktracking);
     internal static readonly Regex ProtocolRe = new(@"^[a-z][a-z0-9+.-]*:", RegexOptions.Compiled | RegexOptions.IgnoreCase);
     private static readonly Regex ListItemRe = new(@"^([-*+]|\d+[.)])(\s|$)", RegexOptions.Compiled);
 
@@ -1597,6 +1609,26 @@ public static class RepoVerifier
 
     /// <summary>A target named by repo content: a network path outside the
     /// root counts as missing without being probed — see <see cref="NetworkPath"/>.</summary>
+    // A scan skips a file it can't read: ScanItemFiles / ScanStrayFiles name it,
+    // and one locked file must not abort the whole verify.
+    private static string? TryRead(string file)
+    {
+        try { return AtomicFile.ReadAllText(file); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
+    }
+
+    // Open only: shares like a reader that tolerates editors, so just an
+    // exclusive lock or a denied ACL counts.
+    private static string? Unreadable(string file)
+    {
+        try
+        {
+            using var _ = File.OpenHandle(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            return null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return ex.Message; }
+    }
+
     private static bool LinkTargetExists(string root, string abs) =>
         (!NetworkPath.Is(abs) || IsUnder(Path.GetFullPath(root), abs)) && File.Exists(abs);
 

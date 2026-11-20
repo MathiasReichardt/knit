@@ -170,6 +170,26 @@ public class ItemCacheTests : IDisposable
     }
 
     [Fact]
+    public void An_unreadable_file_is_an_entry_with_its_error_and_is_read_again()
+    {
+        var a = Add("Alpha");
+        var b = Add("Bravo");
+        Age(a);
+        Age(b);
+        var locked = true;
+        var cache = new ItemCache(_root, readBytes: path =>
+            locked && path == Path.GetFullPath(b) ? throw new UnauthorizedAccessException("denied") : File.ReadAllBytes(path));
+
+        var snapshot = cache.Current();
+        Assert.Equal(["Alpha"], snapshot.Items.Select(i => i.Title));
+        Assert.Contains("denied", snapshot.ByPath(b)!.Error);
+        Assert.Empty(cache.Heal());
+
+        locked = false;
+        Assert.Equal(["Alpha", "Bravo"], Titles(cache).Order());
+    }
+
+    [Fact]
     public void Heal_replaces_an_entry_made_stale_behind_its_back()
     {
         var a = Add("Alpha");

@@ -360,7 +360,8 @@ public static class KnitRootCommand
                 : $"the main checkout of this worktree ({main})"
             : null;
 
-        var prompt = new SelectionPrompt<string>().Title("Change where this checkout's knit state lives?");
+        var prompt = new SelectionPrompt<string>().Title("Change where this checkout's knit state lives?")
+            .UseConverter(Markup.Escape); // a choice embeds the checkout path, which may hold [ ]
         prompt.AddChoice(Keep);
         if (worktree is not null) prompt.AddChoice(worktree);
         prompt.AddChoice(Pick);
