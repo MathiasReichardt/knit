@@ -1,5 +1,6 @@
 using Knit.Core.Frontmatter;
 using Knit.Core.IO;
+using Knit.Core.Paths;
 using Knit.Core.Result;
 using Knit.Core.Templates;
 
@@ -25,6 +26,8 @@ public sealed class DesignStore
     {
         if (string.IsNullOrWhiteSpace(slug))
             return OperationResult<string>.Error(KnitError.BadArgument("slug must not be empty"));
+        if (!PathSegments.IsName(slug))
+            return OperationResult<string>.Error(KnitError.BadArgument($"invalid design slug '{slug}'"));
 
         var path = DesignsLayout.DesignDocPath(_repoRoot, slug);
         if (File.Exists(path) && !force)

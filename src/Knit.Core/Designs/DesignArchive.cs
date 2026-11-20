@@ -1,5 +1,6 @@
 using Knit.Core.DocFolders;
 using Knit.Core.Kb;
+using Knit.Core.Paths;
 using Knit.Core.Result;
 
 namespace Knit.Core.Designs;
@@ -18,6 +19,10 @@ public static class DesignArchive
     public static OperationResult<ArchiveResult> MoveToCompleted(
         string repoRoot, string slug, string cycle, ProseRewriter proseRewriter)
     {
+        if (!PathSegments.IsName(slug))
+            return OperationResult<ArchiveResult>.Error(KnitError.BadArgument($"invalid design slug '{slug}'"));
+        if (!PathSegments.IsName(cycle))
+            return OperationResult<ArchiveResult>.Error(KnitError.BadArgument($"invalid cycle '{cycle}'"));
         var source = DesignsLayout.DesignDocPath(repoRoot, slug);
         if (!File.Exists(source))
             return OperationResult<ArchiveResult>.Error(KnitError.NotFound($"design doc not found at {source}"));

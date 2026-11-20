@@ -3,6 +3,7 @@ using Knit.Core.Config;
 using Knit.Core.Domain;
 using Knit.Core.DocFolders;
 using Knit.Core.IO;
+using Knit.Core.Paths;
 using Knit.Core.Projects;
 using Knit.Core.Result;
 using Knit.Data;
@@ -157,6 +158,8 @@ public static class ProjectEndpoints
 
         app.MapGet("/api/projects/{project}/milestones/{slug}", (string project, string slug, HttpResponse res) =>
         {
+            if (!ValidSegment(project) || !ValidSegment(slug))
+                return Problem(400, "invalid_slug", "invalid project or milestone slug");
             var repo = new RepoServices(options);
             var path = ProjectsLayout.MilestonePath(repo.Root, project, slug);
             if (!File.Exists(path)) return Results.NotFound();
@@ -371,9 +374,7 @@ public static class ProjectEndpoints
         // (never touches anything outside .knit/projects/).
         app.MapDelete("/api/projects/{slug}", (string slug, HttpRequest req) =>
         {
-            if (string.IsNullOrWhiteSpace(slug) || slug.Contains('/') || slug.Contains('\\')
-                || slug == "." || slug == "..")
-                return Problem(400, "invalid_slug", $"invalid project slug '{slug}'");
+            if (!ValidSegment(slug)) return Problem(400, "invalid_slug", $"invalid project slug '{slug}'");
 
             var repo = new RepoServices(options);
             var folderExists = Directory.Exists(ProjectsLayout.ProjectDir(repo.Root, slug));
@@ -582,10 +583,8 @@ public static class ProjectEndpoints
             doc.Rank);
     }
 
-    // A path segment must be a single non-empty name — no separators or dot
-    // segments — so it can't escape .knit/projects/ via the route.
-    private static bool ValidSegment(string s) =>
-        !string.IsNullOrWhiteSpace(s) && !s.Contains('/') && !s.Contains('\\') && s != "." && s != "..";
+    // A single name, so it can't escape .knit/projects/ via the route.
+    private static bool ValidSegment(string s) => PathSegments.IsName(s);
 
     private static string Rel(string root, string path) =>
         Path.GetRelativePath(root, path).Replace('\\', '/');

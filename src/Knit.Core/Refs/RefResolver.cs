@@ -1,5 +1,6 @@
 using Knit.Core.Designs;
 using Knit.Core.Discovery;
+using Knit.Core.Paths;
 using Knit.Core.Result;
 
 namespace Knit.Core.Refs;
@@ -16,6 +17,9 @@ public static class RefResolver
 {
     public static OperationResult<ResolvedRef> Resolve(Ref r, string repoRoot)
     {
+        if (!PathSegments.IsRelPath(r.Slug))
+            return OperationResult.Error<ResolvedRef>(KnitError.BadArgument($"malformed slug in ref '{r}'"));
+
         if (r.Bucket == Bucket.Item)
         {
             var itemsDir = RepoDiscovery.ItemsDir(repoRoot);

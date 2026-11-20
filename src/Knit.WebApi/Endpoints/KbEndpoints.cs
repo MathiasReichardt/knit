@@ -343,7 +343,7 @@ public static class KbEndpoints
                     var p = Ref.Parse(s);
                     return p.IsError ? null! : p.GetValueOrThrow();
                 }
-                return new Ref(Bucket.Adr, s);
+                return PathSegments.IsRelPath(s) ? new Ref(Bucket.Adr, s) : null!;
             }
             var newRefIn = ParseAdr(body.NewRef);
             var oldRefIn = ParseAdr(body.OldRef);
@@ -434,11 +434,23 @@ public static class KbEndpoints
             err = Problem(400, "invalid_bucket", $"unknown KB bucket '{bucket}'");
             return false;
         }
+        if (!PathSegments.IsRelPath(slug))
+        {
+            err = Problem(400, "invalid_slug", $"invalid KB slug '{slug}'");
+            return false;
+        }
         r = new Ref(b, slug);
         var resolved = RefResolver.Resolve(r, options.RootPath).GetValueOrThrow();
         if (!resolved.Exists)
         {
             err = Problem(404, "not_found", $"unresolved ref {r}");
+            return false;
+        }
+        // A link committed under .knit/ would redirect the read / write outside the repo.
+        var knitDir = Path.GetFullPath(RepoDiscovery.KnitDir(options.RootPath));
+        if (PathContainment.HasSymlinkBelow(knitDir, Path.GetFullPath(resolved.Path)))
+        {
+            err = Problem(400, "invalid_path", $"{r} resolves through a symlink");
             return false;
         }
         path = resolved.Path;

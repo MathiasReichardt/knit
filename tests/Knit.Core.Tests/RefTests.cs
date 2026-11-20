@@ -41,6 +41,12 @@ public class RefTests
     [InlineData("unknown:x")]
     [InlineData("adr:/leading-slash")]
     [InlineData("adr:trailing-slash/")]
+    [InlineData("doc:../escape")]
+    [InlineData("doc:a/../../escape")]
+    [InlineData("doc:a//b")]
+    [InlineData(@"doc:..\escape")]
+    [InlineData(@"doc:C:\escape")]
+    [InlineData("design:x:y")]
     public void Parse_rejects_malformed(string text)
     {
         var r = Ref.Parse(text);
