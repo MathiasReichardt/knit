@@ -65,13 +65,17 @@ public class RefResolverTests : IDisposable
     }
 
     [Fact]
-    public void Resolve_adr_prefix_with_two_matches_picks_the_same_file_on_every_os()
+    public void Resolve_adr_prefix_with_two_matches_is_refused_but_a_full_slug_resolves()
     {
         var adrs = Path.Combine(_root, ".knit", "kb", "adrs");
         File.WriteAllText(Path.Combine(adrs, "0007-b-later.md"), "x");
-        File.WriteAllText(Path.Combine(adrs, "0007-a-earlier.md"), "x");
-        Assert.EndsWith("0007-a-earlier.md", RefResolver.Resolve(new Ref(Bucket.Adr, "0007"), _root).GetValueOrThrow().Path);
+        File.WriteAllText(Path.Combine(adrs, "0007-b.md"), "x");
+
+        var ex = Assert.Throws<AmbiguousRefException>(() => RefResolver.Resolve(new Ref(Bucket.Adr, "0007"), _root));
+        Assert.Equal(["adr:0007-b", "adr:0007-b-later", "adr:0007-utc-timestamps"], ex.Candidates);
         Assert.EndsWith("0007-b-later.md", RefResolver.Resolve(new Ref(Bucket.Adr, "0007-b-later"), _root).GetValueOrThrow().Path);
+        // A full slug that is also a prefix of another still names one file.
+        Assert.EndsWith("0007-b.md", RefResolver.Resolve(new Ref(Bucket.Adr, "0007-b"), _root).GetValueOrThrow().Path);
     }
 
     [Fact]

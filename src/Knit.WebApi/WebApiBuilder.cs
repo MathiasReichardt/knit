@@ -9,6 +9,7 @@ using Knit.Core;
 using Knit.Core.Config;
 using Knit.Core.Discovery;
 using Knit.Core.IO;
+using Knit.Core.Refs;
 using Knit.Core.Paths;
 using Knit.Data;
 using Knit.Data.Search;
@@ -109,6 +110,10 @@ public static class WebApiBuilder
             catch (SymlinkRefusedException ex) when (!ctx.Response.HasStarted)
             {
                 await ApiProblem.Problem(StatusCodes.Status400BadRequest, "symlink_refused", ex.Message).ExecuteAsync(ctx);
+            }
+            catch (AmbiguousRefException ex) when (!ctx.Response.HasStarted)
+            {
+                await ApiProblem.Problem(StatusCodes.Status400BadRequest, "ambiguous_ref", ex.Message).ExecuteAsync(ctx);
             }
             // 423, not 409: the SPA reads a 409 on some routes as a domain answer.
             catch (FileLockedException ex) when (!ctx.Response.HasStarted)

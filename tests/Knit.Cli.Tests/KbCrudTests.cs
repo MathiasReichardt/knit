@@ -57,6 +57,34 @@ public class KbCrudTests
     }
 
     [Fact]
+    public void An_adr_number_two_merged_branches_took_is_refused_and_verify_names_both()
+    {
+        using var root = new TempKnitRoot();
+        Init(root);
+        Assert.Equal(0, root.Run("kb", "add", "adr", "Use UTC").ExitCode);
+        var adrs = Path.Combine(root.Path, ".knit", "kb", "adrs");
+        File.Copy(Path.Combine(adrs, "0001-use-utc.md"), Path.Combine(adrs, "0001-drop-redis.md"));
+        Assert.Equal(0, root.Run("kb", "add", "doc", "notes").ExitCode);
+        var notes = Path.Combine(root.Path, ".knit", "kb", "docs", "notes.md");
+        File.AppendAllText(notes, "\nSee `adr:0001`.\n");
+
+        var show = root.Run("kb", "show", "adr:0001");
+        Assert.Equal(3, show.ExitCode);
+        Assert.Contains("adr:0001-drop-redis, adr:0001-use-utc", show.Stderr);
+
+        var delete = root.Run("kb", "delete", "adr:0001", "--force");
+        Assert.NotEqual(0, delete.ExitCode);
+        Assert.True(File.Exists(Path.Combine(adrs, "0001-drop-redis.md")));
+        Assert.True(File.Exists(Path.Combine(adrs, "0001-use-utc.md")));
+
+        Assert.Equal(0, root.Run("kb", "show", "adr:0001-use-utc").ExitCode);
+
+        var verify = root.Run("verify", "--json");
+        Assert.NotEqual(70, verify.ExitCode);
+        Assert.Contains("\"ambiguous_id\"", verify.Stdout);
+    }
+
+    [Fact]
     public void Add_adr_origin_persists_resolvable_refs()
     {
         using var root = new TempKnitRoot();

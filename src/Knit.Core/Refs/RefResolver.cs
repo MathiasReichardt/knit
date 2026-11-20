@@ -16,6 +16,7 @@ public sealed record ResolvedRef(Ref Ref, string Path, bool Exists);
 /// </summary>
 public static class RefResolver
 {
+    /// <exception cref="AmbiguousRefException">An ADR number prefix matches more than one ADR.</exception>
     public static OperationResult<ResolvedRef> Resolve(Ref r, string repoRoot)
     {
         if (!PathSegments.IsRelPath(r.Slug))
@@ -62,17 +63,19 @@ public static class RefResolver
         // duplicate next to the existing `NNNN-real-slug.md` file.
         if (r.Bucket == Bucket.Adr && Directory.Exists(bucketDir))
         {
-            // Two branches can each add a 0007-*: the exact slug wins, else ordinal
-            // order, never listing order, which differs per OS.
-            var matches = KnitDirectory.EnumerateFiles(bucketDir, $"{r.Slug}*.md")
-                .OrderBy(m => !string.Equals(System.IO.Path.GetFileNameWithoutExtension(m), r.Slug, StringComparison.OrdinalIgnoreCase))
-                .ThenBy(m => m, StringComparer.Ordinal)
+            // Two branches can each add a 0007-*: the exact slug wins, and a
+            // prefix that matches more than one is refused, never picked.
+            var slugs = KnitDirectory.EnumerateFiles(bucketDir, $"{r.Slug}*.md")
+                .Select(System.IO.Path.GetFileNameWithoutExtension)
+                .Order(StringComparer.Ordinal)
                 .ToList();
-            if (matches.Count > 0)
+            var exact = slugs.FirstOrDefault(s => string.Equals(s, r.Slug, StringComparison.OrdinalIgnoreCase));
+            if (exact is null && slugs.Count > 1)
+                throw new AmbiguousRefException(r, [.. slugs.Select(s => new Ref(Bucket.Adr, s!).ToString())]);
+            if ((exact ?? slugs.FirstOrDefault()) is { } fullSlug)
             {
-                var fullSlug = System.IO.Path.GetFileNameWithoutExtension(matches[0]);
                 var canonical = new Ref(Bucket.Adr, fullSlug);
-                return OperationResult.Ok(new ResolvedRef(canonical, matches[0], true));
+                return OperationResult.Ok(new ResolvedRef(canonical, System.IO.Path.Combine(bucketDir, fullSlug + ".md"), true));
             }
         }
 

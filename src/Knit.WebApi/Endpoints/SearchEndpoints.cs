@@ -38,9 +38,8 @@ public static class SearchEndpoints
             // ref:bucket:slug / bucket:slug shortcut — direct lookup so a
             // freshly-created KB entry surfaces immediately.
             var maybeRef = TryParseRef(q);
-            if (maybeRef is not null)
+            if (maybeRef is not null && TryLookup(searcher, maybeRef, out var hit))
             {
-                var hit = searcher.LookupRef(maybeRef);
                 var list = hit is null ? Array.Empty<SearchHitDto>() : new[] { ToDto(hit) };
                 return Results.Json(new SearchResultDto(false, list), ApiJsonContext.Default.SearchResultDto);
             }
@@ -85,6 +84,13 @@ public static class SearchEndpoints
         if (!int.TryParse(raw, out var n)) return DefaultLimit;
         if (n <= 0) return DefaultLimit;
         return Math.Min(n, MaxLimit);
+    }
+
+    // An ADR number two ADRs share falls through to the text search, which lists both.
+    private static bool TryLookup(ISearcher searcher, Ref r, out SearchHit? hit)
+    {
+        try { hit = searcher.LookupRef(r); return true; }
+        catch (AmbiguousRefException) { hit = null; return false; }
     }
 
     private static Ref? TryParseRef(string q)

@@ -355,8 +355,9 @@ public static class RepoVerifier
             foreach (var token in AsRefList(v))
             {
                 if (!Ref.TryParse(token, out var r)) { dangling.Add(new DanglingOrigin(file, token)); continue; }
-                var resolved = RefResolver.Resolve(r, root).GetValueOrThrow();
-                if (!resolved.Exists) dangling.Add(new DanglingOrigin(file, token));
+                // An ambiguous origin points nowhere certain: as broken as a missing one.
+                try { if (!RefResolver.Resolve(r, root).GetValueOrThrow().Exists) dangling.Add(new DanglingOrigin(file, token)); }
+                catch (AmbiguousRefException) { dangling.Add(new DanglingOrigin(file, token)); }
             }
         }
         return dangling;
@@ -1295,7 +1296,14 @@ public static class RepoVerifier
                 refs.Add(new ProseRef(file, d.ToString(), finding.Reason, finding.Candidates));
                 return;
             }
-            var (path, exists) = d.Resolve(root);
+            string path;
+            bool exists;
+            try { (path, exists) = d.Resolve(root); }
+            catch (AmbiguousRefException ex)
+            {
+                refs.Add(new ProseRef(file, d.ToString(), ProseRefReasons.AmbiguousId, ex.Candidates));
+                return;
+            }
             if (!exists)
             {
                 refs.Add(new ProseRef(file, d.ToString(), ProseRefReasons.Unresolved, []));
