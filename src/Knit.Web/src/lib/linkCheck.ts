@@ -8,7 +8,7 @@
 // dev/local server, and lets the SPA refuse to navigate into a 404
 // state.
 
-import { navTarget, type ResolvedLink } from './resolveLink'
+import { KB_ROOT, navTarget, type ResolvedLink } from './resolveLink'
 import { useItemReveal } from '../stores/itemReveal'
 
 export interface FollowLinkDeps {
@@ -61,6 +61,15 @@ export async function followLink(
   let exists: boolean
   try {
     exists = await checkLinkExists(t)
+    // A bucket path without `.md` names a folder or a file next to an entry
+    // (a PDF, an HTML page); only the server can tell which.
+    if (!exists && t.kind === 'kb-folder' && t.subpath) {
+      const asFile: ResolvedLink = { kind: 'file', path: `${KB_ROOT}/${t.subpath}` }
+      if (await checkLinkExists(asFile)) {
+        exists = true
+        t = asFile
+      }
+    }
   } catch (e) {
     deps.toast('error', `Failed to check link: ${e instanceof Error ? e.message : String(e)}`)
     return
@@ -86,7 +95,7 @@ function describe(t: ResolvedLink, href: string): string {
     case 'kb-entry':
       return `${t.bucket}:${t.slug} not found`
     case 'kb-folder':
-      return `KB folder "${t.subpath || '(root)'}" not found`
+      return `KB path "${t.subpath || '(root)'}" not found`
     case 'item':
       return `item ${t.id} not found`
     case 'design':
