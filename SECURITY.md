@@ -24,6 +24,9 @@ There is no guaranteed support or fix timeline.
   Mermaid diagrams render in strict mode, a Content-Security-Policy limits what
   injected content can do, and file endpoints can't reach outside the Knit root
   and its declared mounts, or into `.git/`.
+- **External images load:** a doc that links an `https:` image makes your
+  browser fetch it when you view the doc, so that host sees your IP and when
+  you read it — the same as viewing a web page.
 
 ## Running Knit in a repo you don't trust
 
@@ -70,6 +73,7 @@ Things that follow from the design and are documented:
 
 - anything reachable because `knit web` was started with `--host` (that's the
   documented trade-off)
+- a host learning that you viewed a doc through an external image it links
 - attacks that already need code running as your user on your machine
 - vulnerabilities in dependencies that Knit's usage doesn't trigger (report
   those upstream)
