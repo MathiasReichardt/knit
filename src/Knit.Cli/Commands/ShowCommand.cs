@@ -76,6 +76,9 @@ public static class ShowCommand
         t.AddColumns("k", "v");
         AddRow(t, "type", $"{item.Type.Icon()} {item.Type.ToWire()}");
         AddRow(t, "state", $"{item.State.Glyph()} {item.State.ToWire()}");
+        if (item.FieldProblems.Count > 0)
+            AddRow(t, "read-only", $"[yellow]✗[/] writes refused until the file is fixed: " +
+                                   Markup.Escape(string.Join("; ", item.FieldProblems)));
         if (item.BlockedSummary is { } blocked)
             AddRow(t, "blocked", $"[red]⊘[/] {Markup.Escape(blocked)}");
         if (LinkGraph.HeldBy(item, ctx.Store.Read) is { } holder)

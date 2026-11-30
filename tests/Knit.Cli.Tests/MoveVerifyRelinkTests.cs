@@ -655,4 +655,55 @@ public class MoveVerifyRelinkTests
         Assert.Contains(json.GetProperty("stray_files").EnumerateArray(),
             f => f.ToString().Contains("unreadable") && f.ToString().Contains("locked.md"));
     }
+
+    // A Windows-1252 byte decoded leniently became U+FFFD on the next write.
+    [Fact]
+    public void A_file_that_is_not_utf8_is_never_rewritten_and_verify_names_it()
+    {
+        using var root = new TempKnitRoot();
+        Init(root);
+        var add = root.Run("add", "task", "x", "--json");
+        var id = JsonDocument.Parse(add.Stdout).RootElement.GetProperty("id").GetString()!;
+        Assert.Equal(0, root.Run("kb", "add", "doc", "legacy").ExitCode);
+        var item = ItemFixtures.FirstItemFile(root);
+        var doc = Path.Combine(root.Path, ".knit", "kb", "docs", "legacy.md");
+        File.WriteAllBytes(item, [.. File.ReadAllBytes(item), .. "caf"u8, 0xE9, .. "\n"u8]);
+        File.WriteAllBytes(doc, [.. File.ReadAllBytes(doc), .. "caf"u8, 0xE9, .. "\n"u8]);
+        var before = File.ReadAllBytes(item);
+
+        var start = root.Run("start", id);
+        Assert.NotEqual(0, start.ExitCode);
+        Assert.Contains("not valid UTF-8", start.Stderr);
+        Assert.Equal(before, File.ReadAllBytes(item));
+
+        var json = JsonDocument.Parse(root.Run("verify", "--json").Stdout).RootElement;
+        Assert.Contains(json.GetProperty("invalid_items").EnumerateArray(), f => f.ToString().Contains("not valid UTF-8"));
+        Assert.Contains(json.GetProperty("stray_files").EnumerateArray(),
+            f => f.ToString().Contains("not valid UTF-8") && f.ToString().Contains("legacy.md"));
+    }
+
+    // `due: 20.11.2026` read as "no due date" and the next mutation dropped it.
+    [Fact]
+    public void An_unparseable_known_key_refuses_writes_and_verify_names_it()
+    {
+        using var root = new TempKnitRoot();
+        Init(root);
+        var add = root.Run("add", "task", "x", "--json");
+        var id = JsonDocument.Parse(add.Stdout).RootElement.GetProperty("id").GetString()!;
+        var item = ItemFixtures.FirstItemFile(root);
+        File.WriteAllText(item, File.ReadAllText(item).Replace("\nstate:", "\ndue: 20.11.2026\nstate:"));
+        var before = File.ReadAllBytes(item);
+
+        var start = root.Run("start", id);
+        Assert.NotEqual(0, start.ExitCode);
+        Assert.Contains("due: '20.11.2026'", start.Stderr);
+        Assert.Equal(before, File.ReadAllBytes(item));
+
+        Assert.Contains("read-only", root.Run("show", id).Stdout);
+        var shown = JsonDocument.Parse(root.Run("show", id, "--json").Stdout).RootElement;
+        Assert.Contains("20.11.2026", shown.GetProperty("field_problems")[0].GetString());
+
+        var json = JsonDocument.Parse(root.Run("verify", "--json").Stdout).RootElement;
+        Assert.Contains(json.GetProperty("invalid_items").EnumerateArray(), f => f.ToString().Contains("20.11.2026"));
+    }
 }

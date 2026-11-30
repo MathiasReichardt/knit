@@ -358,6 +358,15 @@ write to an item someone changed since you read it is re-applied onto theirs:
 - **A write that can't replace its file** (a share dropped, a file held open)
   exits `4` with the path and writes nothing — don't retry in a loop; report it.
 
+### Hand-edited files that knit refuses
+
+- **Not UTF-8** (UTF-16, or a legacy code page like Windows-1252): every read
+  of the file exits `4` naming the file and the line — re-save it as UTF-8.
+- **A known key knit can't parse** (`due: 20.11.2026`, `priority: urgent`,
+  `type: storry`): the item still lists and shows (a `read-only` row in `show`,
+  `field_problems` in `show --json`), but every write to it exits `4` naming
+  the key — fix the frontmatter line, then re-run. `knit verify` lists both.
+
 ### Exit codes
 
 - `0` — success

@@ -4,6 +4,7 @@ import { InlinePopover } from './InlinePopover'
 import { claimEditor, releaseEditor } from './activeEditor'
 import { textKey } from '../../lib/inlineKeys'
 import { handleSuggestions } from '../../lib/handleVocabulary'
+import { useItemReadOnly } from '../../lib/itemReadOnly'
 
 interface Props {
   value: string | null | undefined
@@ -51,12 +52,13 @@ export function InlineText({
   onCommit,
   required = false,
   emptyDisplay = <span className="text-zinc-400">—</span>,
-  disabled = false,
+  disabled: disabledProp = false,
   className = '',
   inputClassName = '',
   nameFromContent = false,
   suggestions,
 }: Props) {
+  const disabled = useItemReadOnly() || disabledProp
   const current = value ?? ''
   const id = useId()
   const triggerRef = useRef<HTMLButtonElement>(null)

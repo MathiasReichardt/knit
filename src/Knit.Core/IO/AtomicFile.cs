@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.Unicode;
 
 namespace Knit.Core.IO;
 
@@ -29,14 +30,36 @@ public static class AtomicFile
     public static string ReadAllText(string path) => Decode(ReadAllBytes(path), path);
 
     /// <summary>UTF-8, a leading BOM dropped — what <see cref="File.ReadAllText(string)"/> returns.</summary>
-    /// <exception cref="Utf16FileException">The bytes start with a UTF-16 byte-order mark.</exception>
+    /// <exception cref="NotUtf8FileException">
+    /// The bytes start with a UTF-16 byte-order mark, or are not valid UTF-8.
+    /// </exception>
     public static string Decode(byte[] bytes, string? path = null)
     {
         var span = bytes.AsSpan();
         if (span.StartsWith((ReadOnlySpan<byte>)[0xFF, 0xFE]) || span.StartsWith((ReadOnlySpan<byte>)[0xFE, 0xFF]))
-            throw new Utf16FileException(path);
+            throw NotUtf8FileException.Utf16(path);
         if (span.StartsWith(Encoding.UTF8.Preamble)) span = span[Encoding.UTF8.Preamble.Length..];
+        if (!Utf8.IsValid(span)) throw NotUtf8FileException.InvalidBytes(path, LineOfFirstInvalidByte(span));
         return Encoding.UTF8.GetString(span);
+    }
+
+    /// <summary>
+    /// For a file knit only reads and never writes back (an SVG): a byte-order
+    /// mark picks UTF-8 / UTF-16 / UTF-32, anything else is UTF-8 with bad bytes
+    /// replaced. Strictness only matters where a write could persist the damage.
+    /// </summary>
+    public static string ReadAllTextLenient(string path)
+    {
+        using var reader = new StreamReader(new MemoryStream(ReadAllBytes(path)), Encoding.UTF8,
+            detectEncodingFromByteOrderMarks: true);
+        return reader.ReadToEnd();
+    }
+
+    private static int LineOfFirstInvalidByte(ReadOnlySpan<byte> span)
+    {
+        var chars = new char[span.Length];
+        Utf8.ToUtf16(span, chars, out var validBytes, out _, replaceInvalidSequences: false);
+        return span[..validBytes].Count((byte)'\n') + 1;
     }
 
     /// <exception cref="FileLockedException">

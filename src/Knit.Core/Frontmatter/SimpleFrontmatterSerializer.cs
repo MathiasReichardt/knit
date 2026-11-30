@@ -47,6 +47,12 @@ public sealed class SimpleFrontmatterSerializer : IFrontmatterSerializer
                 result[key] = value;
                 i += 1 + advance;
             }
+            else if (IsBlockScalarHeader(rest))
+            {
+                var (value, advance) = ParseBlockScalar(lines, i + 1, rest);
+                result[key] = value;
+                i += 1 + advance;
+            }
             else
             {
                 result[key] = ParseScalarOrFlow(rest);
@@ -54,6 +60,58 @@ public sealed class SimpleFrontmatterSerializer : IFrontmatterSerializer
             }
         }
         return result;
+    }
+
+    // `|` literal / `>` folded, optional chomping indicator (`-` strip, `+` keep).
+    // Read as "|" before, the indented lines vanished on the next write.
+    private static bool IsBlockScalarHeader(string rest)
+    {
+        var s = rest.Split('#', 2)[0].TrimEnd();
+        return s is "|" or "|-" or "|+" or ">" or ">-" or ">+";
+    }
+
+    private static (string value, int advance) ParseBlockScalar(string[] lines, int start, string header)
+    {
+        var folded = header[0] == '>';
+        var chomp = header.Length > 1 ? header.Split('#', 2)[0].TrimEnd()[^1] : ' ';
+        var i = start;
+        var indent = -1;
+        var body = new List<string>();
+        while (i < lines.Length)
+        {
+            var line = lines[i];
+            if (string.IsNullOrWhiteSpace(line)) { body.Add(""); i++; continue; }
+            var lead = line.Length - line.TrimStart(' ').Length;
+            if (lead == 0) break;
+            if (indent < 0) indent = lead;
+            if (lead < indent) break;
+            body.Add(line[indent..]);
+            i++;
+        }
+        // Trailing blank lines belong to the next key unless chomping keeps them.
+        var consumed = i - start;
+        var trailing = 0;
+        while (body.Count > 0 && body[^1].Length == 0) { body.RemoveAt(body.Count - 1); trailing++; }
+
+        string text;
+        if (!folded) text = string.Join('\n', body);
+        else
+        {
+            var sb = new StringBuilder();
+            for (var k = 0; k < body.Count; k++)
+            {
+                if (k > 0) sb.Append(body[k].Length == 0 || body[k - 1].Length == 0 ? "\n" : " ");
+                sb.Append(body[k]);
+            }
+            text = sb.ToString().Replace("\n\n", "\n");
+        }
+        text = chomp switch
+        {
+            '-' => text,
+            '+' => text + new string('\n', trailing + 1),
+            _ => text.Length > 0 ? text + "\n" : text,
+        };
+        return (text, consumed);
     }
 
     public string Write(IReadOnlyDictionary<string, object?> fields)

@@ -157,7 +157,7 @@ public static class RefShowCommand
         var path = Path.Combine(Path.GetDirectoryName(docPath)!, d.SvgFile!);
         if (!File.Exists(path))
             return Out.Error($"no {d.SvgFile} next to {d.Doc} ({path})", ErrorCode.NotFound, json);
-        var svg = SvgDoc.TryParse(AtomicFile.ReadAllText(path), out var error);
+        var svg = SvgDoc.TryParse(AtomicFile.ReadAllTextLenient(path), out var error);
         if (svg?.Root is null)
             return Out.Error($"{path} is not well-formed XML: {error}", ErrorCode.BadArgument, json);
         var outline = SvgDoc.Outline(svg);

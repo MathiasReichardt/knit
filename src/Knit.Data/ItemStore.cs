@@ -127,7 +127,8 @@ public sealed class ItemStore
         if (file is null) return null;
         if (_cache is not null && Snapshot().ByPath(file) is { } cached) return cached.Item;
         try { return Load(file); }
-        catch { return null; }
+        // The file is there: "not found" would send the user looking for the wrong problem.
+        catch (Exception ex) when (ex is not NotUtf8FileException) { return null; }
     }
 
     private Item Load(string file)
@@ -149,11 +150,16 @@ public sealed class ItemStore
     /// </remarks>
     /// <exception cref="WriteRefusedException">
     /// Another writer changed the item's body since this store read it, or
-    /// changed the item again while this write was re-applied.
+    /// changed the item again while this write was re-applied; or the file has
+    /// a known key whose value doesn't parse (<see cref="Item.FieldProblems"/>).
     /// </exception>
     public string Write(Item item)
     {
         var existing = FindItemFile(item.Id);
+        if (item.FieldProblems.Count > 0)
+            throw new WriteRefusedException(
+                $"{existing ?? item.Id}: {string.Join("; ", item.FieldProblems)} — nothing written, " +
+                "as writing would replace the value; fix the frontmatter first");
         if (existing is not null) item = Reconcile(existing, item);
         var filePath = existing ?? ItemLayout.FlatFilePath(_itemsDir, item.Id, Slug.From(item.Title));
         Directory.CreateDirectory(_itemsDir);

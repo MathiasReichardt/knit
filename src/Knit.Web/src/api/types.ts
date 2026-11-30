@@ -113,6 +113,9 @@ export interface Item {
   blockedDependents?: BlockedDependent[]
   // The blocked ancestor holding this item; omitted when nothing does.
   heldBy?: HeldBy
+  // Hand-written frontmatter values knit can't parse: the server refuses
+  // every write until the file is fixed. Omitted when there are none.
+  fieldProblems?: string[]
 }
 
 // An open item still blocked by the item just closed. `remaining` is what

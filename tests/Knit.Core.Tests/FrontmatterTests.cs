@@ -327,4 +327,43 @@ public class FrontmatterTests
         var fields = new SimpleFrontmatterSerializer().Parse($"tags: {new string('[', depth)}x{new string(']', depth)}\n");
         Assert.IsType<List<object?>>(fields["tags"]);
     }
+
+    // Each was read as a default and silently written back over the hand-written value.
+    [Theory]
+    [InlineData("type: storry", "type: 'storry'")]
+    [InlineData("due: 20.11.2026", "due: '20.11.2026'")]
+    [InlineData("priority: urgent", "priority: 'urgent'")]
+    [InlineData("health: green", "health: 'green'")]
+    public void A_known_key_that_does_not_parse_is_named_as_a_problem(string line, string expected)
+    {
+        var item = File.Read($"---\nid: x\ntitle: t\n{line}\n---\n");
+        Assert.Contains(item.FieldProblems, p => p.StartsWith(expected, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Valid_or_empty_known_keys_are_no_problem()
+    {
+        var item = File.Read("---\nid: x\ntitle: t\ntype: bug\ndue: 2026-11-20\npriority:\nhealth: at-risk\n---\n");
+        Assert.Empty(item.FieldProblems);
+    }
+
+    [Fact]
+    public void A_literal_block_scalar_keeps_its_lines_and_survives_a_round_trip()
+    {
+        var item = File.Read("---\nid: x\ntitle: t\nsummary: |\n  first line\n  second line\ntags: [a]\n---\n");
+        Assert.Equal("first line\nsecond line\n", item.Summary);
+        Assert.Equal(["a"], item.Tags);
+        Assert.Equal(item.Summary, File.Read(File.Write(item)).Summary);
+    }
+
+    [Theory]
+    [InlineData(">", "one two\nthree\n")]
+    [InlineData(">-", "one two\nthree")]
+    [InlineData("|-", "one\ntwo\n\nthree")]
+    public void Folded_and_chomped_block_scalars_follow_yaml(string header, string expected)
+    {
+        var fields = new SimpleFrontmatterSerializer().Parse($"summary: {header}\n  one\n  two\n\n  three\n\nnext: v\n");
+        Assert.Equal(expected, fields["summary"]);
+        Assert.Equal("v", fields["next"]);
+    }
 }

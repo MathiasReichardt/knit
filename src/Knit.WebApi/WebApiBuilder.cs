@@ -117,9 +117,9 @@ public static class WebApiBuilder
             {
                 await ApiProblem.Problem(StatusCodes.Status422UnprocessableEntity, "file_too_large", ex.Message).ExecuteAsync(ctx);
             }
-            catch (Utf16FileException ex) when (!ctx.Response.HasStarted)
+            catch (NotUtf8FileException ex) when (!ctx.Response.HasStarted)
             {
-                await ApiProblem.Problem(StatusCodes.Status422UnprocessableEntity, "utf16_file", ex.Message).ExecuteAsync(ctx);
+                await ApiProblem.Problem(StatusCodes.Status422UnprocessableEntity, "not_utf8", ex.Message).ExecuteAsync(ctx);
             }
             catch (AmbiguousRefException ex) when (!ctx.Response.HasStarted)
             {

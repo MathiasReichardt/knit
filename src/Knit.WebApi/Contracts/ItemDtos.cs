@@ -95,7 +95,11 @@ public sealed record ItemDto(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     IReadOnlyList<BlockedDependentDto>? BlockedDependents = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    HeldByDto? HeldBy = null);
+    HeldByDto? HeldBy = null,
+    // Known frontmatter keys whose value doesn't parse: every write to the
+    // item is refused until the file is fixed. Omitted when there are none.
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    IReadOnlyList<string>? FieldProblems = null);
 
 /// <summary>An open item still blocked by the item just closed.
 /// <see cref="Remaining"/> is what else blocks it; null ⇔ the closed item was

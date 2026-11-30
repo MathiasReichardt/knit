@@ -77,9 +77,42 @@ public class RepoContentGuardTests : IDisposable
     {
         var path = Path.Combine(_outside, "utf16.md");
         File.WriteAllBytes(path, [.. bom, .. System.Text.Encoding.Unicode.GetBytes("---\nid: x\n---\n")]);
-        var ex = Assert.Throws<Utf16FileException>(() => AtomicFile.ReadAllText(path));
+        var ex = Assert.Throws<NotUtf8FileException>(() => AtomicFile.ReadAllText(path));
         Assert.Contains("UTF-8", ex.Message);
         Assert.Contains(path, ex.Message);
+    }
+
+    // Decoded leniently, a Windows-1252 "é" became U+FFFD and the next write
+    // persisted it — irreversible and unflagged.
+    [Fact]
+    public void A_file_in_a_legacy_code_page_is_refused_naming_the_line()
+    {
+        var path = Path.Combine(_outside, "cp1252.md");
+        File.WriteAllBytes(path, [.. "---\nid: x\n---\n"u8, .. "caf"u8, 0xE9, .. "\n"u8]);
+        var ex = Assert.Throws<NotUtf8FileException>(() => AtomicFile.ReadAllText(path));
+        Assert.Contains("line 4", ex.Message);
+        Assert.Contains(path, ex.Message);
+    }
+
+    // An SVG may declare another encoding and is never written back: no reason to refuse it.
+    [Fact]
+    public void A_read_only_file_in_a_legacy_code_page_or_utf16_still_reads()
+    {
+        var latin1 = Path.Combine(_outside, "latin1.svg");
+        File.WriteAllBytes(latin1, [.. "<svg>caf"u8, 0xE9, .. "</svg>"u8]);
+        Assert.StartsWith("<svg>caf", AtomicFile.ReadAllTextLenient(latin1));
+
+        var utf16 = Path.Combine(_outside, "utf16.svg");
+        File.WriteAllBytes(utf16, [0xFF, 0xFE, .. System.Text.Encoding.Unicode.GetBytes("<svg/>")]);
+        Assert.Equal("<svg/>", AtomicFile.ReadAllTextLenient(utf16));
+    }
+
+    [Fact]
+    public void Valid_utf8_with_a_bom_still_reads()
+    {
+        var path = Path.Combine(_outside, "bom.md");
+        File.WriteAllBytes(path, [0xEF, 0xBB, 0xBF, .. "café"u8]);
+        Assert.Equal("café", AtomicFile.ReadAllText(path));
     }
 
     [Fact]

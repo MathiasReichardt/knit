@@ -2,6 +2,7 @@ import { useId, useRef, useState } from 'react'
 import { Plus, X } from 'lucide-react'
 import { InlinePopover } from './InlinePopover'
 import { tagSuggestions } from '../../lib/tagVocabulary'
+import { useItemReadOnly } from '../../lib/itemReadOnly'
 
 interface Props {
   values: readonly string[]
@@ -32,6 +33,7 @@ export function InlineChips({
   busy = false,
   emptyDisplay = <span className="text-xs italic text-zinc-400">none</span>,
 }: Props) {
+  const readOnly = useItemReadOnly()
   const id = useId()
   // State, not a ref: the suggestion popover mounts in the same render as
   // this input, so a ref would still be null when it needs its anchor.
@@ -101,7 +103,7 @@ export function InlineChips({
           className="inline-flex items-center gap-1 rounded-full border border-zinc-200 bg-zinc-100 px-2 py-0.5 font-mono text-[11px] dark:border-zinc-700 dark:bg-zinc-800"
         >
           <span>{t}</span>
-          <button
+          {!readOnly && <button
             type="button"
             disabled={busy}
             onClick={() => onChange(values.filter((x) => x !== t))}
@@ -110,7 +112,7 @@ export function InlineChips({
             className="opacity-50 hover:text-red-600 hover:opacity-100"
           >
             <X className="h-3 w-3" />
-          </button>
+          </button>}
         </span>
       ))}
       {adding ? (
@@ -162,7 +164,7 @@ export function InlineChips({
             </InlinePopover>
           )}
         </>
-      ) : (
+      ) : !readOnly && (
         <button
           type="button"
           onClick={() => { setDraft(''); setActive(-1); setAdding(true) }}

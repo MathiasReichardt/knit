@@ -675,6 +675,8 @@ public static class RepoVerifier
             if (nameIdValid && !string.Equals(fmId, nameId, StringComparison.OrdinalIgnoreCase))
                 results.Add(new InvalidItemFile(file,
                     $"id mismatch: frontmatter '{fmId}' vs name '{nameId}'"));
+            foreach (var problem in ItemFile.FieldProblems(fields))
+                results.Add(new InvalidItemFile(file, $"{problem} — every write to this item is refused until it is fixed"));
         }
     }
 
@@ -894,7 +896,7 @@ public static class RepoVerifier
         foreach (var file in KnitDirectory.EnumerateFiles(knitDir, "*.svg", recursive: true).Order(StringComparer.Ordinal))
         {
             string text;
-            try { text = AtomicFile.ReadAllText(file); }
+            try { text = AtomicFile.ReadAllTextLenient(file); }
             catch (Exception ex) { results.Add(new SvgFinding(file, $"unreadable: {ex.Message}")); continue; }
             results.AddRange(SvgDoc.Check(text).Select(r => new SvgFinding(file, r)));
         }
@@ -1624,13 +1626,13 @@ public static class RepoVerifier
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
     }
 
-    // Open only: shares like a reader that tolerates editors, so just an
-    // exclusive lock or a denied ACL counts.
+    // A full read, not just an open: a file that isn't UTF-8 opens fine and is
+    // then refused by every reader.
     private static string? Unreadable(string file)
     {
         try
         {
-            using var _ = File.OpenHandle(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            AtomicFile.ReadAllText(file);
             return null;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return ex.Message; }

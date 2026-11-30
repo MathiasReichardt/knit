@@ -5,6 +5,7 @@ import { InlinePopover } from './InlinePopover'
 import { InlineValue } from './InlineValue'
 import { claimEditor, releaseEditor } from './activeEditor'
 import { listboxKey, opensEditor } from '../../lib/inlineKeys'
+import { useItemReadOnly } from '../../lib/itemReadOnly'
 
 export interface InlineEnumOption<T extends string> {
   value: T
@@ -41,10 +42,11 @@ export function InlineEnum<T extends string>({
   options,
   label,
   onChange,
-  disabled = false,
+  disabled: disabledProp = false,
   children,
   className = '',
 }: Props<T>) {
+  const disabled = useItemReadOnly() || disabledProp
   const id = useId()
   // State, not a ref: the popover needs the trigger element during render,
   // and a ref's value is not readable there.

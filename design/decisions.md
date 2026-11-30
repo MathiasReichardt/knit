@@ -17,6 +17,14 @@ Minimal hand-rolled reader/writer behind `IFrontmatterSerializer`; lenient on re
   rejected or stripped of fields a newer version added.
 - **Rejected:** VYaml (AOT-first, yet its dynamic path breaks under AOT).
 
+### A hand-edited value Knit can't read refuses the write; reads stay lenient
+A non-UTF-8 file refuses every read; a known key whose value doesn't parse (`due: 20.11.2026`) reads as its default
+but refuses every write to the item. `knit verify` names both.
+- **Why:** a lenient read written back replaces the value with U+FFFD or the default — irreversible and silent.
+  Refusing keeps the user's bytes and names the line to fix.
+- **Rejected:** carrying the raw value through and re-emitting it on write (every typed field needs a raw twin, and a
+  user setting the default can't be told apart from "unchanged"); decoding legacy code pages (guesswork).
+
 ### An item's file name is fixed at creation; a retitle never moves the file
 `set title=` / `edit` / web PATCH keep `<id>-<slug>.md`; `knit move` is the only rename and rewrites incoming links.
 - **Why:** Targets are paths that verify and plain markdown viewers follow; re-deriving the slug on write broke

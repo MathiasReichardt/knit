@@ -130,6 +130,9 @@ public sealed record Item
     public IReadOnlyDictionary<string, object?> ExtraFrontmatter { get; init; } =
         new Dictionary<string, object?>();
 
+    /// <summary>Known frontmatter keys read with a value that doesn't parse — see <see cref="ItemFile.FieldProblems"/>.</summary>
+    public IReadOnlyList<string> FieldProblems { get; init; } = [];
+
     /// <summary>
     /// Convenience view: item ids of every <c>Blocks</c> row whose target
     /// is an item folder. Used by graph code that wants id-keyed adjacency.

@@ -58,6 +58,8 @@ import { jumpToOccurrence } from '../lib/jumpToOccurrence'
 import { editPlaceAt } from '../lib/editPlace'
 import { EditBodyButton } from './EditBodyButton'
 import { DocOutline, type OutlineTail } from './DocOutline'
+import { ReadOnlyBadge } from './ReadOnlyBadge'
+import { ItemReadOnlyContext, useItemReadOnly } from '../lib/itemReadOnly'
 
 // Stable anchor ids on the details regions, targeted by jump-to-occurrence.
 const TITLE_REGION_ID = 'details-region-title'
@@ -152,7 +154,9 @@ function DetailsBody({ itemId, onSelectItem }: { itemId: string; onSelectItem: (
 
   const TypeIcon = TYPE_ICON[item.type]
   const StateIcon = STATE_ICON[item.state]
+  const readOnly = (item.fieldProblems?.length ?? 0) > 0
   return (
+    <ItemReadOnlyContext.Provider value={readOnly}>
     <div ref={scrollRef} className="h-full overflow-y-auto">
       <div className="px-5 py-4 border-b border-zinc-200 dark:border-zinc-800 bg-zinc-100 dark:bg-zinc-900/70 space-y-3">
         {/* flex-wrap: when the pane is narrow the action buttons drop below
@@ -178,7 +182,7 @@ function DetailsBody({ itemId, onSelectItem }: { itemId: string; onSelectItem: (
               ariaLabel="title"
             />
           </div>
-          <ActionMenu item={item} />
+          {readOnly ? <ReadOnlyBadge reason={FIELD_PROBLEMS_REASON} /> : <ActionMenu item={item} />}
         </div>
         <div className="flex items-center gap-2 text-xs">
           <span className="font-mono text-zinc-400 dark:text-zinc-600 truncate" title={item.id}>
@@ -191,6 +195,7 @@ function DetailsBody({ itemId, onSelectItem }: { itemId: string; onSelectItem: (
           <OpenInNewTabIconButton />
         </div>
         <FrontmatterStrip item={item} />
+        {readOnly && <FieldProblemsStripe problems={item.fieldProblems ?? []} />}
         {(item.blocked || item.heldBy) && <BlockedStripe item={item} onSelectItem={onSelectItem} />}
       </div>
 
@@ -208,6 +213,26 @@ function DetailsBody({ itemId, onSelectItem }: { itemId: string; onSelectItem: (
         <ContextPanel itemId={item.id} onSelectItem={onSelectItem} />
       </DocOutline>
     </div>
+    </ItemReadOnlyContext.Provider>
+  )
+}
+
+const FIELD_PROBLEMS_REASON =
+  "The file has a frontmatter value knit can't parse; every change is refused until it is fixed in the file"
+
+function FieldProblemsStripe({ problems }: { problems: string[] }) {
+  return (
+    <div
+      role="status"
+      className="rounded border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200"
+    >
+      <p className="font-medium">Read-only until the file is fixed:</p>
+      <ul className="mt-1 list-disc pl-4 font-mono">
+        {problems.map((p) => (
+          <li key={p}>{p}</li>
+        ))}
+      </ul>
+    </div>
   )
 }
 
@@ -223,6 +248,7 @@ function BodySection({
   const qc = useQueryClient()
   const toast = useToasts((s) => s.push)
   const navigate = useNavigate()
+  const readOnly = useItemReadOnly()
 
   const session = useBodyEditorSession({
     fetchWithEtag: async () => {
@@ -241,7 +267,7 @@ function BodySection({
     toast,
     currentBody: item.body ?? '',
   })
-  useEditIntentEffect(() => session.open())
+  useEditIntentEffect(() => { if (!readOnly) session.open() })
   useEffect(() => onEditingChange(session.editing), [session.editing, onEditingChange])
 
   // Item md files live flat in `.knit/items/`, so hrefs in the body
@@ -275,7 +301,7 @@ function BodySection({
 
   return (
     <section id={BODY_REGION_ID} className="group relative px-5 pt-4">
-      {!session.editing && <EditBodyButton onClick={() => session.open()} />}
+      {!session.editing && !readOnly && <EditBodyButton onClick={() => session.open()} />}
       {session.editing ? (
         <>
           {session.staleActive && (
@@ -294,7 +320,7 @@ function BodySection({
           />
         </>
       ) : (
-        <div onDoubleClick={(e) => session.open(editPlaceAt(e.currentTarget, e.target, item.body ?? ''))}>
+        <div onDoubleClick={readOnly ? undefined : (e) => session.open(editPlaceAt(e.currentTarget, e.target, item.body ?? ''))}>
           {item.body?.trim() ? (
             <MarkdownRender
               landing={session.landing}
@@ -305,11 +331,11 @@ function BodySection({
               trackSection
               linkParent={ITEMS_DIR}
               onInternalLink={onInternalLink}
-              onEditBody={onEditBody}
+              onEditBody={readOnly ? undefined : onEditBody}
             />
           ) : (
             <p className="text-sm italic text-zinc-500">
-              No body content. Double-click to start writing.
+              {readOnly ? 'No body content.' : 'No body content. Double-click to start writing.'}
             </p>
           )}
         </div>
@@ -329,6 +355,7 @@ function BodySection({
 
 function LinksSection({ item, onSelectItem }: { item: Item; onSelectItem: (id: string) => void }) {
   const [adding, setAdding] = useState(false)
+  const readOnly = useItemReadOnly()
   return (
     <>
       <CollapsibleSection
@@ -337,7 +364,7 @@ function LinksSection({ item, onSelectItem }: { item: Item; onSelectItem: (id: s
         label={`Links (${item.links.length})`}
         persistKey="details.links"
         actions={
-          <button
+          !readOnly && <button
             type="button"
             onClick={() => setAdding(true)}
             title="Add link"
@@ -357,6 +384,7 @@ function LinksSection({ item, onSelectItem }: { item: Item; onSelectItem: (id: s
 
 function CommentsSection({ item }: { item: Item }) {
   const [composing, setComposing] = useState(false)
+  const readOnly = useItemReadOnly()
   return (
     <CollapsibleSection
       icon={MessageSquare}
@@ -364,7 +392,7 @@ function CommentsSection({ item }: { item: Item }) {
       label={`Comments (${item.comments.length})`}
       persistKey="details.comments"
       actions={
-        <button
+        !readOnly && <button
           type="button"
           onClick={() => setComposing(true)}
           title="Add comment"

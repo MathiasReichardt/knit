@@ -59,6 +59,12 @@ public static class ShowJson
         if (!string.IsNullOrEmpty(effectiveMilestone)) w.WriteString("effective_milestone", effectiveMilestone);
         if (item.BlockedSummary is { } blocked) w.WriteString("blocked", blocked);
         if (heldBy is not null) w.WriteString("held_by", heldBy);
+        if (item.FieldProblems.Count > 0)
+        {
+            w.WriteStartArray("field_problems");
+            foreach (var p in item.FieldProblems) w.WriteStringValue(p);
+            w.WriteEndArray();
+        }
         w.WriteString("created", item.Created.UtcDateTime.ToString("yyyy-MM-ddTHH:mm:ssZ"));
         w.WriteString("modified",
             AgentMapper.ResolveModified(rootPath, item).UtcDateTime.ToString("yyyy-MM-ddTHH:mm:ssZ"));

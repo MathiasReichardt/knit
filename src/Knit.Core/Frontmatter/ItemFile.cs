@@ -96,7 +96,32 @@ public sealed class ItemFile
             Slate = AsString(fields, "slate"),
             BlockedReason = AsBlocked(fields, "blocked"),
             ExtraFrontmatter = extra,
+            FieldProblems = FieldProblems(fields),
         };
+    }
+
+    /// <summary>
+    /// Known keys whose value is present but doesn't parse. The item still
+    /// reads (with the default in that field), but writing it back would
+    /// replace the value with that default — so the store refuses the write
+    /// and verify names the line.
+    /// </summary>
+    public static IReadOnlyList<string> FieldProblems(IReadOnlyDictionary<string, object?> fields)
+    {
+        var problems = new List<string>();
+        Check("type", raw => EnumStrings.TryParseItemType(raw, out _), "project, epic, feature, bug, task or todo");
+        Check("due", raw => DueDates.TryParse(raw, out _), "a date as YYYY-MM-DD");
+        Check("priority", raw => Priorities.TryParse(raw, out _), "someday, normal, important or critical");
+        Check("health", raw => Healths.TryParse(raw, out _), "on-track, at-risk or off-track");
+        return problems;
+
+        void Check(string key, Func<string, bool> parses, string expected)
+        {
+            if (!fields.TryGetValue(key, out var v) || v is null) return;
+            if (v is string s && (s.Trim().Length == 0 || parses(s))) return;
+            var shown = v is string str ? $"'{str}'" : "a list or map";
+            problems.Add($"{key}: {shown} is not {expected}");
+        }
     }
 
     private static IReadOnlyList<string> AsStringList(IReadOnlyDictionary<string, object?> fields, string key)
