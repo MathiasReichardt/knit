@@ -108,6 +108,17 @@ User level is the OS config dir (`KNIT_CONFIG_HOME` overrides); user `convention
 - **Rejected:** beside the binary (unwritable, replaced on update, shared across users); the cache dir (disposable);
   a global `config.local.json` (meaningless).
 
+### `config.local.json` applies only when this machine signed it
+Knit signs what it writes (HMAC, key in the user config dir); an unsigned or changed file applies nothing and refuses
+every command and every write until `knit trust` (terminal only, shows the keys, asks) or deletion. `knit web` answers
+403 while one is present.
+- **Why:** a file's place in the tree proves nothing — a clone, an archive and a sync all deliver it, and it can
+  redirect the root to a network share (Windows signs in as the user), mount the home folder, or set the identity.
+- **Rejected:** a VCS tracking check (git-bound, blind to archives, and git in an untrusted checkout can run
+  `core.fsmonitor`); keeping it in a per-user store keyed by path (invisible, breaks on move); refusing network roots
+  (overturns the share setup below); signing on write to an unsigned file (signs keys nobody reviewed); `--yes` or a
+  trust button in the SPA (an agent or the unauthenticated API could sign).
+
 ### `KnitConfig` is a positional record with ctor defaults; layers merge as raw JSON, never as the record
 New keys are constructor parameters with defaults; `ConfigLoader` overlays `JsonObject`s; writers use `ReadRawLayer`/`SaveRawLayer`.
 - **Why:** property initializers don't survive source-gen deserialization (absent `due_soon_days` read as `0`).

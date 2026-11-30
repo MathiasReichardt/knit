@@ -100,6 +100,22 @@ public static class WebApiBuilder
             await ApiProblem.Problem(refusal.Status, refusal.Code, refusal.Reason).ExecuteAsync(ctx);
         });
 
+        // A config.local.json swapped for an unsigned one while the server runs:
+        // startup refused it, so every API call does too. 403, not 409 — the
+        // SPA reads a 409 on some routes as a domain answer.
+        app.Use(async (ctx, next) =>
+        {
+            if (ctx.Request.Path.StartsWithSegments("/api")
+                && RepoDiscovery.UnsignedLocal(options.RootPath) is { } unsigned)
+            {
+                await ApiProblem.Problem(StatusCodes.Status403Forbidden, "config_unsigned",
+                    $"{unsigned} is not signed on this machine, so knit applies none of it — " +
+                    "delete it if it came with the repo or a download, or run 'knit trust' on a terminal").ExecuteAsync(ctx);
+                return;
+            }
+            await next(ctx);
+        });
+
         // Another writer changed the item, holds the repo lock or holds the file;
         // or the path runs through a symlink under .knit/.
         app.Use(async (ctx, next) =>

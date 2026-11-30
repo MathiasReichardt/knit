@@ -62,7 +62,7 @@ public class WebApiRepoTests : IDisposable
     [Fact]
     public async Task A_local_override_refuses_the_rename_instead_of_writing_a_value_that_would_not_show()
     {
-        File.WriteAllText(KnitFile(ConfigLoader.LocalFileName), """{"repo_name":"Mine"}""");
+        ConfigLoader.SaveRawFile(KnitFile(ConfigLoader.LocalFileName), new System.Text.Json.Nodes.JsonObject { ["repo_name"] = "Mine" });
 
         await WithApi(null, async http =>
         {
@@ -72,6 +72,19 @@ public class WebApiRepoTests : IDisposable
             Assert.DoesNotContain("repo_name", File.ReadAllText(KnitFile(ConfigLoader.FileName)));
         });
     }
+
+    [Fact]
+    public async Task An_unsigned_local_config_appearing_while_running_refuses_every_api_call() =>
+        await WithApi(null, async http =>
+        {
+            Assert.Equal(HttpStatusCode.OK, (await http.GetAsync("/api/root/name")).StatusCode);
+
+            File.WriteAllText(KnitFile(ConfigLoader.LocalFileName), """{ "mounts": { "home": "~" } }""");
+            var r = await http.GetAsync("/api/root/name");
+
+            Assert.Equal(HttpStatusCode.Forbidden, r.StatusCode);
+            Assert.Contains("config_unsigned", await r.Content.ReadAsStringAsync());
+        });
 
     [Fact]
     public async Task An_unreadable_config_json_is_not_overwritten()

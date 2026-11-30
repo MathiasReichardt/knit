@@ -72,6 +72,11 @@ public static class RepoDiscovery
     /// <param name="KnitRoot">The checkout's raw <see cref="KnitRootKey"/>, or null when unset.</param>
     /// <param name="Failure">Why <see cref="RootOrigin.Redirect"/> left <paramref name="Root"/> null.</param>
     /// <param name="ChainTarget">For <see cref="RedirectFailure.Chained"/>: where the target points on to.</param>
+    /// <param name="Unsigned">
+    /// A <c>config.local.json</c> on the way to the root that this machine did
+    /// not sign — the checkout's, or the redirect target's. <paramref name="Root"/>
+    /// is then null: nothing runs until <c>knit trust</c> or the file is deleted.
+    /// </param>
     public sealed record RootResolution(
         string? Root,
         RootOrigin Origin,
@@ -82,7 +87,8 @@ public static class RepoDiscovery
         string? Checkout = null,
         string? KnitRoot = null,
         RedirectFailure Failure = RedirectFailure.None,
-        string? ChainTarget = null)
+        string? ChainTarget = null,
+        string? Unsigned = null)
     {
         public bool Redirected => Origin == RootOrigin.Redirect;
     }
@@ -167,9 +173,10 @@ public static class RepoDiscovery
             var skippedOverride = !ok && LooksLikeKnitDir(resolved)
                 ? new[] { KnitDir(resolved) }
                 : Array.Empty<string>();
+            var unsigned = ok ? UnsignedLocal(resolved) : null;
             return new RootResolution(
-                ok ? resolved : null, origin, start, gitRoot, resolved, skippedOverride,
-                Checkout: ok ? resolved : null, KnitRoot: ok ? ReadKnitRoot(resolved) : null);
+                ok && unsigned is null ? resolved : null, origin, start, gitRoot, resolved, skippedOverride,
+                Checkout: ok ? resolved : null, KnitRoot: ok ? ReadKnitRoot(resolved) : null, Unsigned: unsigned);
         }
 
         // One hop, never chained: `knit root` flattens when it writes, so a
@@ -177,6 +184,12 @@ public static class RepoDiscovery
         // refuse and name both rather than guess which one is meant.
         RootResolution FollowRedirect(string checkout)
         {
+            // Before the redirect is read: an unsigned knit_root may name a
+            // network share, and probing it signs in to that host as the user.
+            if (UnsignedLocal(checkout) is { } unsigned)
+                return new RootResolution(null, RootOrigin.Walk, start, gitRoot, null, skipped,
+                    Checkout: checkout, Unsigned: unsigned);
+
             var raw = ReadKnitRoot(checkout);
             var walked = new RootResolution(checkout, RootOrigin.Walk, start, gitRoot, null, skipped,
                 Checkout: checkout, KnitRoot: raw);
@@ -187,6 +200,11 @@ public static class RepoDiscovery
                 !Directory.Exists(target) ? RedirectFailure.TargetMissing
                 : !IsRepo(target) ? RedirectFailure.TargetNotARepo
                 : RedirectFailure.None;
+            if (failure == RedirectFailure.None && UnsignedLocal(target) is { } unsignedTarget)
+                return walked with
+                {
+                    Root = null, Origin = RootOrigin.Redirect, OverridePath = target, Unsigned = unsignedTarget,
+                };
             string? chain = null;
             if (failure == RedirectFailure.None && ReadKnitRoot(target) is { } onward && onward != LocalKnitRoot)
             {
@@ -204,10 +222,18 @@ public static class RepoDiscovery
         }
     }
 
+    /// <summary>The repo's <c>config.local.json</c> when this machine did not sign it, else null.</summary>
+    public static string? UnsignedLocal(string repoRoot)
+    {
+        var path = LocalConfigSignature.PathIn(KnitDir(repoRoot));
+        return LocalConfigSignature.Check(path) == LocalConfigSignature.State.Unsigned ? path : null;
+    }
+
     /// <summary>
     /// A repo's own <see cref="KnitRootKey"/> from its <c>config.local.json</c>,
-    /// or null when unset. An unreadable file reads as unset here — <c>knit
-    /// verify</c> reports it — rather than as a redirect nobody can name.
+    /// or null when unset. An unreadable or unsigned file reads as unset here —
+    /// <c>knit verify</c> reports the one, resolution refuses the other —
+    /// rather than as a redirect nobody can name.
     /// </summary>
     public static string? ReadKnitRoot(string repoRoot)
     {

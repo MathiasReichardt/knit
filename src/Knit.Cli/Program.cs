@@ -68,6 +68,7 @@ public static class Program
         root.Subcommands.Add(ConfigCommand.Build());
         root.Subcommands.Add(ConventionsCommand.Build());
         root.Subcommands.Add(KnitRootCommand.Build());
+        root.Subcommands.Add(TrustCommand.Build());
 
         root.Subcommands.Add(MoveCommand.Build());
         root.Subcommands.Add(RetypeCommand.Build());
@@ -85,6 +86,7 @@ public static class Program
 
         var parse = root.Parse(args);
         if (UnknownCommandGuard.Check(parse) is int unknown) return unknown;
+        if (TrustGuard.Check(parse, args) is int unsigned) return unsigned;
         if (FormatGuard.Check(parse, args) is int refused) return refused;
         if (RequiresGuard.Check(parse, args) is int unmet) return unmet;
         return parse.Invoke();
@@ -98,7 +100,7 @@ public static class Program
     private static int ReportInternal(Exception ex, string[] args)
     {
         var json = args.Contains("--json");
-        if (ex is Knit.Core.IO.SymlinkRefusedException or Knit.Core.Paths.UserPaths.NoHomeException) return Out.Error(ex.Message, ErrorCode.Conflict, json);
+        if (ex is Knit.Core.IO.SymlinkRefusedException or Knit.Core.IO.WriteRefusedException or Knit.Core.Paths.UserPaths.NoHomeException) return Out.Error(ex.Message, ErrorCode.Conflict, json);
         var msg = $"{ex.GetType().Name}: {ex.Message}";
         var exit = Out.Error(msg, ErrorCode.Internal, json);
         if (Environment.GetEnvironmentVariable("KNIT_DEBUG") == "1")

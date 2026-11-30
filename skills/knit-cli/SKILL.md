@@ -107,6 +107,8 @@ Group → commands. Run `knit <cmd> --help` for flags.
   `config.local.json` > `config.json` > global > default. Read a setting with
   `knit config get <key>`, never by parsing `config.json`. Commands that record
   you (`add`, `start`, `comment`, `--mine`, …) refuse without a handle.
+  An unsigned `config.local.json` refuses every command — **never run
+  `knit trust` or delete the file yourself**; show the user the error.
   [Config](references/config.md).
 - **Conventions** — `conventions` (bare: print user, then repo; `--scope`),
   `conventions set --scope repo|user` (replaces the file from stdin),

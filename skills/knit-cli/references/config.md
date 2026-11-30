@@ -11,6 +11,13 @@ the file behind each layer.
   built-in default.** A committed repo setting beats a personal global (the
   team's policy wins in the team's repo); the uncommitted local overlay still
   beats everything. The same layers `mount` uses.
+- **`config.local.json` applies only when Knit wrote it on this machine.**
+  Knit signs what it writes (a `signature` key — leave it alone). A file that
+  came with a clone or a download, or was edited by hand, refuses every
+  command (`version` aside) and every write, and the error lists what it would
+  set. Fixing it is the user's call: delete the file, or review it with
+  `knit trust`, which needs a terminal and asks. An agent does neither —
+  it shows the user the error and stops.
 - **The global layer is per person, not per machine-wide policy** —
   `handle`, `display`, `due_soon_days`, `initial_state`, a shared mount. It lives in the OS
   config directory (`knit config list` prints the path; `KNIT_CONFIG_HOME`

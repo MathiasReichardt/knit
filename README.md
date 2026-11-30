@@ -542,6 +542,9 @@ has its own history.
 schema, merged over `config.json` key by key (`mounts` merge per name),
 and is gitignored by `knit init`. Use it when a location differs on your
 machine only: `knit mount set docs D:/checkouts/company-docs --local`.
+Knit signs the file when it writes it; one it did not write on this
+machine (cloned, downloaded, edited by hand) refuses every command until
+you delete it or review it with `knit trust`.
 An unresolved mount is a **config problem, not a broken entry** — the KB
 entry stays valid and listed, only opening the file is disabled, and
 `knit verify` reports the mount once with the number of sources riding

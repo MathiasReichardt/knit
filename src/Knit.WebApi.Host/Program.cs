@@ -58,7 +58,8 @@ if (resolution.Root is null)
 {
     Console.Error.WriteLine(
         $"error: no knit repo at {(rootPath is null ? $"or above '{Environment.CurrentDirectory}'" : $"'{rootPath}'")}" +
-        (resolution.Redirected ? $" — its knit root '{resolution.OverridePath}' does not resolve" : ""));
+        (resolution.Unsigned is { } unsigned ? $" — {unsigned} is not signed on this machine; run 'knit trust' or delete it"
+         : resolution.Redirected ? $" — its knit root '{resolution.OverridePath}' does not resolve" : ""));
     return 2;
 }
 

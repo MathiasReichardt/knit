@@ -22,8 +22,19 @@ public sealed class MountTempDir : IDisposable
         return dir;
     }
 
+    /// <summary>A parseable <c>config.local.json</c> goes through the writer, which signs it.</summary>
     public void Write(string fileName, string json)
-        => File.WriteAllText(Path.Combine(KnitDir, fileName), json);
+    {
+        var path = Path.Combine(KnitDir, fileName);
+        if (fileName == ConfigLoader.LocalFileName && TryParse(json) is { } node) ConfigLoader.SaveRawFile(path, node);
+        else File.WriteAllText(path, json);
+    }
+
+    private static System.Text.Json.Nodes.JsonObject? TryParse(string json)
+    {
+        try { return System.Text.Json.Nodes.JsonNode.Parse(json) as System.Text.Json.Nodes.JsonObject; }
+        catch (System.Text.Json.JsonException) { return null; }
+    }
 
     public void Dispose()
     {

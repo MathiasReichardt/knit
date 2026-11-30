@@ -139,8 +139,8 @@ public class RootDiscoveryTests : IDisposable
     // The checkout's knit_root redirects, one hop, from config.local.json only.
 
     private static void SetKnitRoot(string repo, string value) =>
-        File.WriteAllText(Path.Combine(RepoDiscovery.KnitDir(repo), "config.local.json"),
-            $$"""{ "knit_root": {{System.Text.Json.JsonSerializer.Serialize(value)}} }""");
+        ConfigLoader.SaveRawFile(Path.Combine(RepoDiscovery.KnitDir(repo), ConfigLoader.LocalFileName),
+            new System.Text.Json.Nodes.JsonObject { [RepoDiscovery.KnitRootKey] = value });
 
     [Fact]
     public void The_walk_follows_the_checkouts_knit_root_and_keeps_the_checkout()

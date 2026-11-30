@@ -44,6 +44,10 @@ the repo commits can't make Knit:
   from your own config, not the committed one.
 - **drive your terminal:** control characters in repo text are shown, never
   sent as escape sequences.
+- **apply a `config.local.json` it carries:** the per-machine overlay applies
+  only when Knit wrote it on this machine (or you reviewed it with
+  `knit trust`). One that came with the repo or a download refuses every
+  command and lists what it would set.
 
 Knit doesn't make the repo's content trustworthy, though: read skills, prose
 and commands from it with the same care as any code you check out.

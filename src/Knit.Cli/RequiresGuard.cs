@@ -16,7 +16,7 @@ namespace Knit.Cli;
 public static class RequiresGuard
 {
     // The diagnostic and repair verbs, and those that never read a repo.
-    private static readonly HashSet<string> Exempt = ["root", "config", "mount", "init", "version", "licenses"];
+    private static readonly HashSet<string> Exempt = ["root", "config", "mount", "init", "version", "licenses", "trust"];
 
     public static int? Check(ParseResult parse, string[] args)
     {

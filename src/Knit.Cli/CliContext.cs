@@ -104,6 +104,7 @@ public sealed class CliContext
             ? ""
             : $"; ignored {string.Join(", ", r.Skipped)} (no {ConfigLoader.FileName} — not a knit repo)";
 
+        if (r.Unsigned is { } unsigned) return Out.Error(TrustGuard.Refusal(unsigned), ErrorCode.Conflict, json);
         if (r.Redirected) return Out.Error(RedirectRefusal(r), ErrorCode.Conflict, json);
 
         // An override that is set but unresolvable must not read as "no repo
