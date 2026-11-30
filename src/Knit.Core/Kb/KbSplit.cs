@@ -64,7 +64,7 @@ public static class KbSplit
 
         SymlinkRefusedException.ThrowIfAny(fileForm, readme);
         Directory.CreateDirectory(folderForm);
-        File.Move(fileForm, readme);
+        NoOverwrite.MoveFile(fileForm, readme);
         var assets = DocAssets.Carry(fileForm, readme);
 
         // The ref text is untouched (`bucket:slug` still resolves) — only the

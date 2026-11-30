@@ -400,7 +400,7 @@ public static class KbCommand
                 Summary: summary));
             var body = RenderTemplate(Bucket.Adr, new Dictionary<string, string> { ["title"] = title, ["number"] = $"{nnnn:D4}" });
             var r = new Ref(Bucket.Adr, slug);
-            var path = store.Write(r, fm, body);
+            var path = store.Create(r, fm, body);
             new KbIndexer(store).RebuildBucketAndMaster(r.Bucket);
             return EmitArtifact(json, r, path, fm, mint, title);
         });
@@ -433,7 +433,7 @@ public static class KbCommand
                 return Out.Error($"doc:{slug} already exists", ErrorCode.BadArgument, json);
             var fm = KbFrontmatterMap.ToMap(new DocFrontmatter(title, parse.GetValue(featureOpt), [], parse.GetValue(summaryOpt)));
             var body = RenderTemplate(Bucket.Doc, new Dictionary<string, string> { ["title"] = title });
-            var path = store.Write(r, fm, body);
+            var path = store.Create(r, fm, body);
             new KbIndexer(store).RebuildBucketAndMaster(r.Bucket);
             return EmitArtifact(json, r, path, fm, new SlugResult(slug, norm.Mint), name);
         });
@@ -466,7 +466,7 @@ public static class KbCommand
                 return Out.Error($"feature:{slug} already exists", ErrorCode.BadArgument, json);
             var fm = KbFrontmatterMap.ToMap(new FeatureFrontmatter(title, slug, [], parse.GetValue(summaryOpt)));
             var body = RenderTemplate(Bucket.Feature, new Dictionary<string, string> { ["title"] = title });
-            var path = store.Write(r, fm, body);
+            var path = store.Create(r, fm, body);
             new KbIndexer(store).RebuildBucketAndMaster(r.Bucket);
             return EmitArtifact(json, r, path, fm, new SlugResult(slug, norm.Mint), rawSlug);
         });
@@ -496,7 +496,7 @@ public static class KbCommand
             var r = new Ref(Bucket.Log, slug);
             var fm = KbFrontmatterMap.ToMap(new LogFrontmatter(title, date, [], [], parse.GetValue(summaryOpt)));
             var body = RenderTemplate(Bucket.Log, new Dictionary<string, string> { ["title"] = title });
-            var path = store.Write(r, fm, body);
+            var path = store.Create(r, fm, body);
             new KbIndexer(store).RebuildBucketAndMaster(r.Bucket);
             return EmitArtifact(json, r, path, fm, mint, title);
         });
@@ -526,7 +526,7 @@ public static class KbCommand
             var r = new Ref(Bucket.Idea, slug);
             var fm = KbFrontmatterMap.ToMap(new IdeaFrontmatter(text, parse.GetValue(featureOpt), [], null));
             var body = RenderTemplate(Bucket.Idea, new Dictionary<string, string> { ["title"] = text, ["body"] = "" });
-            var path = store.Write(r, fm, body);
+            var path = store.Create(r, fm, body);
             new KbIndexer(store).RebuildBucketAndMaster(r.Bucket);
             return EmitArtifact(json, r, path, fm, mint, mintInput);
         });
@@ -598,7 +598,7 @@ public static class KbCommand
             var r = new Ref(Bucket.Source, slug);
             var fm = KbFrontmatterMap.ToMap(new SourceFrontmatter(id, title, kind, url, path, [], parse.GetValue(summaryOpt), mount));
             var body = RenderTemplate(Bucket.Source, new Dictionary<string, string> { ["title"] = title });
-            var written = store.Write(r, fm, body);
+            var written = store.Create(r, fm, body);
             new KbIndexer(store).RebuildBucketAndMaster(r.Bucket);
             return EmitArtifact(json, r, written, fm, new SlugResult(slug, norm.Mint), rawId);
         });

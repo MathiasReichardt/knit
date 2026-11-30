@@ -1,5 +1,11 @@
 # KB
 
+## `kb add` never overwrites
+
+Every bucket refuses a slug that already has a file — an idea with the same
+text, a log with the same title on the same date. Pass `--slug` (idea) or
+another title; to change the existing entry, use `kb set` / `kb edit`.
+
 ## KB sub-docs use a nested slug
 
 For `feature:`, `doc:` and `source:` entries that have been split into

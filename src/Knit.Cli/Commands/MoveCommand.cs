@@ -49,7 +49,7 @@ public static class MoveCommand
             if (File.Exists(newFile))
                 return Out.Error($"target file already exists: {newFile}", ErrorCode.Conflict, json);
             SymlinkRefusedException.ThrowIfAny(currentFile, newFile);
-            File.Move(currentFile, newFile);
+            NoOverwrite.MoveFile(currentFile, newFile);
 
             ctx.Refresh();
 

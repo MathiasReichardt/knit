@@ -142,7 +142,7 @@ public static class KbEndpoints
             if (File.Exists(store.ResolveWritePath(r!)))
                 return Problem(409, "exists", $"{r} already exists");
 
-            var path = store.Write(r!, fm!, templateBody!);
+            var path = store.Create(r!, fm!, templateBody!);
             new KbIndexer(store).RebuildBucketAndMaster(bucket);
             var read = store.ReadPath(path)!.Value;
             req.HttpContext.Response.Headers.ETag = Etag.OfFile(path);

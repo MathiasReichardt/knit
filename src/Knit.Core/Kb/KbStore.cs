@@ -26,15 +26,29 @@ public sealed class KbStore
     {
         var path = ResolveWritePath(r);
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        var fm = _yaml.Write(frontmatter).TrimEnd();
+        AtomicFile.WriteAllText(path, Render(frontmatter, body));
+        return path;
+    }
+
+    /// <summary>A new entry: refused, not overwritten, when the ref already has a file.</summary>
+    /// <exception cref="WriteRefusedException">The entry already exists.</exception>
+    public string Create(Ref r, IReadOnlyDictionary<string, object?> frontmatter, string body)
+    {
+        var path = ResolveWritePath(r);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        AtomicFile.CreateText(path, Render(frontmatter, body));
+        return path;
+    }
+
+    private string Render(IReadOnlyDictionary<string, object?> frontmatter, string body)
+    {
         var sb = new StringBuilder();
         sb.Append("---\n");
-        sb.Append(fm);
+        sb.Append(_yaml.Write(frontmatter).TrimEnd());
         sb.Append("\n---\n\n");
         sb.Append(body.TrimEnd());
-        sb.Append("\n");
-        AtomicFile.WriteAllText(path, sb.ToString());
-        return path;
+        sb.Append('\n');
+        return sb.ToString();
     }
 
     /// <summary>

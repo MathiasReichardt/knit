@@ -33,7 +33,7 @@ public static class DesignArchive
         if (File.Exists(dest))
             return OperationResult<ArchiveResult>.Error(KnitError.Conflict($"archive already exists at {dest}"));
         SymlinkRefusedException.ThrowIfAny(source, dest);
-        File.Move(source, dest);
+        NoOverwrite.MoveFile(source, dest);
         var relinked = proseRewriter.RewriteProse([(source, dest), .. DocAssets.Carry(source, dest)], []);
         return OperationResult<ArchiveResult>.Ok(new ArchiveResult(dest, relinked));
     }

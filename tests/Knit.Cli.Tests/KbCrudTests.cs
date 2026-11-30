@@ -37,6 +37,22 @@ public class KbCrudTests
     }
 
     [Fact]
+    public void Adding_an_entry_whose_name_is_taken_is_refused_and_keeps_the_first()
+    {
+        using var root = new TempKnitRoot();
+        Init(root);
+        Assert.Equal(0, root.Run("kb", "add", "idea", "batch imports", "--feature", "shop").ExitCode);
+        var file = Path.Combine(root.Path, ".knit", "kb", "ideas", "batch-imports.md");
+        var before = File.ReadAllText(file);
+
+        var again = root.Run("kb", "add", "idea", "batch imports");
+
+        Assert.NotEqual(0, again.ExitCode);
+        Assert.Contains("already exists", again.Stderr);
+        Assert.Equal(before, File.ReadAllText(file));
+    }
+
+    [Fact]
     public void Add_adr_increments_numbering()
     {
         using var root = new TempKnitRoot();

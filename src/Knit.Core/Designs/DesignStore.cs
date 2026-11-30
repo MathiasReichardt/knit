@@ -43,7 +43,8 @@ public sealed class DesignStore
         });
 
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        AtomicFile.WriteAllText(path, body);
+        if (force) AtomicFile.WriteAllText(path, body);
+        else AtomicFile.CreateText(path, body);
         return OperationResult<string>.Ok(path);
     }
 

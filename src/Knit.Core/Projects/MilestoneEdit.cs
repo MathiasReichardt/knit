@@ -1,6 +1,7 @@
 using System.Globalization;
 using Knit.Core.Frontmatter;
 using Knit.Core.Ids;
+using Knit.Core.IO;
 using Knit.Core.Paths;
 using Knit.Core.Result;
 
@@ -151,7 +152,7 @@ public static class MilestoneEdit
             return OperationResult<(string, string)>.Error(KnitError.BadArgument("milestone path escapes .knit/projects/"));
 
         Directory.CreateDirectory(Path.GetDirectoryName(newPath)!);
-        File.Move(oldPath, newPath);
+        NoOverwrite.MoveFile(oldPath, newPath);
         return OperationResult<(string, string)>.Ok((oldPath, newPath));
     }
 

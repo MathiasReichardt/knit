@@ -89,12 +89,24 @@ public static class AtomicFile
     public static void WriteAllText(string path, string content) =>
         WriteAllBytes(path, Utf8NoBom.GetBytes(content));
 
+    /// <summary>
+    /// <see cref="WriteAllText"/> for a file that must not exist yet. A check
+    /// before the write can't see a second creator racing it; the no-overwrite
+    /// rename can, so one of two creators with the same name is refused.
+    /// </summary>
+    /// <exception cref="WriteRefusedException">Something already exists at the path, or the write failed.</exception>
+    /// <exception cref="SymlinkRefusedException">The path runs through a link under <c>.knit/</c>.</exception>
+    public static void CreateText(string path, string content) =>
+        Write(path, Utf8NoBom.GetBytes(content), overwrite: false);
+
     /// <exception cref="WriteRefusedException">
     /// The target could not be replaced after the retries; the message names
     /// the path and says nothing was written. The temp file is removed.
     /// </exception>
     /// <exception cref="SymlinkRefusedException">The path runs through a link under <c>.knit/</c>.</exception>
-    public static void WriteAllBytes(string path, byte[] content)
+    public static void WriteAllBytes(string path, byte[] content) => Write(path, content, overwrite: true);
+
+    private static void Write(string path, byte[] content, bool overwrite)
     {
         SymlinkRefusedException.ThrowIfAny(path);
         var dir = Path.GetDirectoryName(Path.GetFullPath(path))!;
@@ -107,7 +119,13 @@ public static class AtomicFile
                 // On disk before the rename: a crash must leave the old file, not an empty one.
                 stream.Flush(flushToDisk: true);
             }
-            Replace(temp, path);
+            if (overwrite) Replace(temp, path);
+            else MoveToNew(temp, path);
+        }
+        catch (WriteRefusedException)
+        {
+            TryDelete(temp);
+            throw;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -128,6 +146,30 @@ public static class AtomicFile
                 if (File.Exists(path)) File.Replace(temp, path, destinationBackupFileName: null);
                 else File.Move(temp, path);
                 return;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException
+                                       && attempt < RetryDelaysMs.Length && File.Exists(temp))
+            {
+                Thread.Sleep(RetryDelaysMs[attempt]);
+            }
+        }
+    }
+
+    // File.Move without overwrite fails when the target exists (MoveFileEx
+    // without REPLACE_EXISTING on Windows, link + unlink on Unix), so the
+    // existence test and the create are one step.
+    private static void MoveToNew(string temp, string path)
+    {
+        for (var attempt = 0; ; attempt++)
+        {
+            try
+            {
+                File.Move(temp, path, overwrite: false);
+                return;
+            }
+            catch (IOException ex) when (File.Exists(path) || Directory.Exists(path))
+            {
+                throw new WriteRefusedException($"could not create {path}: it already exists — nothing written", ex);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException
                                        && attempt < RetryDelaysMs.Length && File.Exists(temp))

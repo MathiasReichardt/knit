@@ -152,6 +152,75 @@ public class ConcurrencyTests : IDisposable
     }
 
     [Fact]
+    public void Create_refuses_an_existing_file_and_leaves_it_and_no_temp()
+    {
+        var path = Path.Combine(_root, "f.md");
+        AtomicFile.CreateText(path, "first");
+
+        var ex = Assert.Throws<WriteRefusedException>(() => AtomicFile.CreateText(path, "second"));
+
+        Assert.Contains("already exists", ex.Message);
+        Assert.Equal("first", AtomicFile.ReadAllText(path));
+        Assert.DoesNotContain(Directory.EnumerateFiles(_root), AtomicFile.IsTemp);
+    }
+
+    [Fact]
+    public void Racing_creators_of_one_file_leave_one_winner_and_refuse_the_rest()
+    {
+        var path = Path.Combine(_root, "race.md");
+        var refused = 0;
+
+        Parallel.For(0, 8, i =>
+        {
+            try { AtomicFile.CreateText(path, $"writer {i}"); }
+            catch (WriteRefusedException) { Interlocked.Increment(ref refused); }
+        });
+
+        Assert.Equal(7, refused);
+        Assert.StartsWith("writer ", AtomicFile.ReadAllText(path));
+        Assert.DoesNotContain(Directory.EnumerateFiles(_root), AtomicFile.IsTemp);
+    }
+
+    [Fact]
+    public void Racing_renames_onto_one_name_move_one_and_refuse_the_rest_untouched()
+    {
+        var target = Path.Combine(_root, "target.md");
+        var sources = Enumerable.Range(0, 8).Select(i => Path.Combine(_root, $"s{i}.md")).ToList();
+        foreach (var s in sources) File.WriteAllText(s, Path.GetFileName(s));
+        var refused = 0;
+
+        Parallel.ForEach(sources, s =>
+        {
+            try { NoOverwrite.MoveFile(s, target); }
+            catch (WriteRefusedException ex)
+            {
+                Assert.Contains("already exists", ex.Message);
+                Interlocked.Increment(ref refused);
+            }
+        });
+
+        Assert.Equal(7, refused);
+        var moved = File.ReadAllText(target);
+        Assert.Equal(7, sources.Count(File.Exists));
+        Assert.DoesNotContain(sources, s => File.Exists(s) && File.ReadAllText(s) != Path.GetFileName(s));
+        Assert.False(File.Exists(Path.Combine(_root, moved)));
+    }
+
+    [Fact]
+    public void A_folder_rename_onto_an_existing_folder_is_refused_and_moves_nothing()
+    {
+        var from = Directory.CreateDirectory(Path.Combine(_root, "a")).FullName;
+        var to = Directory.CreateDirectory(Path.Combine(_root, "b")).FullName;
+        File.WriteAllText(Path.Combine(from, "readme.md"), "a");
+        File.WriteAllText(Path.Combine(to, "readme.md"), "b");
+
+        Assert.Throws<WriteRefusedException>(() => NoOverwrite.MoveDirectory(from, to));
+
+        Assert.Equal("a", File.ReadAllText(Path.Combine(from, "readme.md")));
+        Assert.Equal("b", File.ReadAllText(Path.Combine(to, "readme.md")));
+    }
+
+    [Fact]
     public void Config_write_replaces_a_config_a_reader_holds_open_and_leaves_no_temp()
     {
         var knitDir = Path.Combine(_root, ".knit");

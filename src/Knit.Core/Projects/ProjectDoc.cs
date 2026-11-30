@@ -83,7 +83,7 @@ public static class ProjectDoc
 
         var docTitle = string.IsNullOrWhiteSpace(title) ? LastSegment(slug) : title!;
         Directory.CreateDirectory(Path.GetDirectoryName(full)!);
-        AtomicFile.WriteAllText(full, $"# {docTitle}\n");
+        AtomicFile.CreateText(full, $"# {docTitle}\n");
         return OperationResult<CreateResult>.Ok(new CreateResult(full, asFolder));
     }
 

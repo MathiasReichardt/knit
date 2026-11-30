@@ -47,13 +47,13 @@ public static class DocFolderMove
             SymlinkRefusedException.ThrowIfAny(oldFolder, newFolder);
             var subs = CollectSubDocs(oldFolder, newFolder, indexFileName);
             Directory.CreateDirectory(Path.GetDirectoryName(newFolder)!);
-            Directory.Move(oldFolder, newFolder);
+            NoOverwrite.MoveDirectory(oldFolder, newFolder);
             return new DocFolderMoveResult(oldPath, newPath, true, subs, []);
         }
 
         SymlinkRefusedException.ThrowIfAny(oldPath, newPath);
         Directory.CreateDirectory(Path.GetDirectoryName(newPath)!);
-        File.Move(oldPath, newPath);
+        NoOverwrite.MoveFile(oldPath, newPath);
         return new DocFolderMoveResult(oldPath, newPath, false, [], DocAssets.Carry(oldPath, newPath));
     }
 

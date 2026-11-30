@@ -31,7 +31,8 @@ public static class DocAssets
             var to = Path.Combine(newDir, name);
             if (!File.Exists(from) || File.Exists(to)) continue;
             if (PathContainment.SymlinkInKnitTree(from) is not null || PathContainment.SymlinkInKnitTree(to) is not null) continue;
-            File.Move(from, to);
+            try { NoOverwrite.MoveFile(from, to); }
+            catch (WriteRefusedException) { continue; }
             moves.Add((from, to));
         }
         return moves;
