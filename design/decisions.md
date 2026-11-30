@@ -111,7 +111,7 @@ User level is the OS config dir (`KNIT_CONFIG_HOME` overrides); user `convention
 ### `config.local.json` applies only when this machine signed it
 Knit signs what it writes (HMAC, key in the user config dir); an unsigned or changed file applies nothing and refuses
 every command and every write until `knit trust` (terminal only, shows the keys, asks) or deletion. `knit web` answers
-403 while one is present.
+403 while one is present, except `/api/root` (names it for the SPA's banner on every view) and the event stream.
 - **Why:** a file's place in the tree proves nothing — a clone, an archive and a sync all deliver it, and it can
   redirect the root to a network share (Windows signs in as the user), mount the home folder, or set the identity.
 - **Rejected:** a VCS tracking check (git-bound, blind to archives, and git in an untrusted checkout can run

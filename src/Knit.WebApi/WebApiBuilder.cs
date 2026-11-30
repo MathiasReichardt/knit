@@ -102,10 +102,14 @@ public static class WebApiBuilder
 
         // A config.local.json swapped for an unsigned one while the server runs:
         // startup refused it, so every API call does too. 403, not 409 — the
-        // SPA reads a 409 on some routes as a domain answer.
+        // SPA reads a 409 on some routes as a domain answer. The root (which
+        // reports it, for the SPA's banner) and the event stream (which says
+        // when it is settled) read no config and stay open.
         app.Use(async (ctx, next) =>
         {
-            if (ctx.Request.Path.StartsWithSegments("/api")
+            var path = ctx.Request.Path;
+            if (path.StartsWithSegments("/api")
+                && !path.Equals("/api/root") && !path.Equals("/api/events")
                 && RepoDiscovery.UnsignedLocal(options.RootPath) is { } unsigned)
             {
                 await ApiProblem.Problem(StatusCodes.Status403Forbidden, "config_unsigned",
@@ -159,7 +163,8 @@ public static class WebApiBuilder
         app.MapGet("/api/root", () => new RootDto(
             Path.GetFullPath(options.RootPath),
             options.RedirectedFrom,
-            options.Unshared is { } u ? new UnsharedWorktreeDto(u.Target, u.Bare, u.Command) : null));
+            options.Unshared is { } u ? new UnsharedWorktreeDto(u.Target, u.Bare, u.Command) : null,
+            RepoDiscovery.UnsignedLocal(options.RootPath)));
         app.MapRepo(options);
         app.MapShare(options);
 

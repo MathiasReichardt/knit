@@ -158,7 +158,8 @@ const STALE_BY: Record<EventKind, readonly QueryKey[]> = {
     FILES,
   ],
   // `tree_sort` orders the tree and `sort=tree` when the viewer hasn't picked one.
-  config: [qk.identity, repoQk.name, qk.health, configQk.get(), qk.tree, qk.items],
+  // The root reports an unsigned config.local.json.
+  config: [qk.identity, repoQk.name, qk.health, configQk.get(), qk.tree, qk.items, qk.root],
   health: [qk.health],
   // The knit repo's git HEAD moved (checkout, rebase) — the header's branch.
   git: [repoQk.git],

@@ -87,6 +87,25 @@ public class WebApiRepoTests : IDisposable
         });
 
     [Fact]
+    public async Task The_root_names_an_unsigned_local_config_for_the_banner() =>
+        await WithApi(null, async http =>
+        {
+            Assert.Null((await http.GetFromJsonAsync<RootDto>("/api/root", Web))!.Unsigned);
+
+            File.WriteAllText(KnitFile(ConfigLoader.LocalFileName), "{}");
+
+            Assert.Equal(KnitFile(ConfigLoader.LocalFileName), (await http.GetFromJsonAsync<RootDto>("/api/root", Web))!.Unsigned);
+        });
+
+    [Fact]
+    public void A_local_config_change_is_a_config_event()
+    {
+        using var watcher = new FileWatcher(new WebApiOptions { RootPath = _root }, NullLogger<FileWatcher>.Instance);
+
+        Assert.Equal(("config", "config"), watcher.Classify(KnitFile(ConfigLoader.LocalFileName)));
+    }
+
+    [Fact]
     public async Task An_unreadable_config_json_is_not_overwritten()
     {
         File.WriteAllText(KnitFile(ConfigLoader.FileName), "{ not json");

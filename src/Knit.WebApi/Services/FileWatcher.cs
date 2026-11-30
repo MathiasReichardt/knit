@@ -255,7 +255,8 @@ public sealed class FileWatcher : IHostedService, IDisposable
         if (AtomicFile.IsTemp(fullPath)) return null;
         if (rel.StartsWith(".cache/", StringComparison.Ordinal) || rel == ".cache") return null;
 
-        if (rel.Equals("config.json", StringComparison.Ordinal))
+        if (rel.Equals(ConfigLoader.FileName, StringComparison.Ordinal)
+            || rel.Equals(ConfigLoader.LocalFileName, StringComparison.Ordinal))
             return ("config", "config");
         if (rel.Equals(Knit.Core.Slates.SlateRegistry.FileName, StringComparison.Ordinal))
             return ("slates", "slates");

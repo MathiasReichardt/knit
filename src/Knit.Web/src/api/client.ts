@@ -9,15 +9,9 @@ import type {
   Timeline,
   TreeNode,
 } from './types'
-import { ApiError, apiWrite, parseProblem } from './http'
+import { ApiError, apiWrite, getJson, parseProblem } from './http'
 import { fetchPaged, type Paged } from './paging'
 import type { VersionInfo } from '../lib/formatVersion'
-
-async function getJson<T>(url: string): Promise<T> {
-  const r = await fetch(url)
-  if (!r.ok) throw new Error(`HTTP ${r.status} ${r.statusText}`)
-  return r.json() as Promise<T>
-}
 
 export { ApiError, type ProblemDetails } from './http'
 
@@ -449,6 +443,8 @@ export interface RepoRoot {
   redirectedFrom?: string | null
   /** This worktree uses its own .knit/ undecided while another checkout has one. */
   unshared?: UnsharedWorktree | null
+  /** A config.local.json this machine did not sign: every other call answers 403 `config_unsigned`. */
+  unsigned?: string | null
 }
 
 export interface UnsharedWorktree {
