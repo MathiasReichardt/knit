@@ -55,6 +55,33 @@ public class PathIdentityTests : IDisposable
     }
 
     [Fact]
+    public void Only_the_on_disk_spelling_exists_as_spelled()
+    {
+        Directory.CreateDirectory(Path.Combine(_dir, "Docs", "sub"));
+        File.WriteAllText(Path.Combine(_dir, "Docs", "API.md"), "x");
+        var from = Path.Combine(_dir, "Docs", "sub");
+
+        Assert.True(PathIdentity.ExistsAsSpelled(from, "../API.md"));
+        Assert.True(PathIdentity.ExistsAsSpelled(_dir, "./Docs/"));
+        Assert.False(PathIdentity.ExistsAsSpelled(from, "../api.md"));
+        Assert.False(PathIdentity.ExistsAsSpelled(_dir, "docs/API.md"));
+        Assert.False(PathIdentity.ExistsAsSpelled(_dir, "Docs/gone.md"));
+    }
+
+    [Fact]
+    public void On_disk_respells_what_a_folding_volume_matched()
+    {
+        Directory.CreateDirectory(Path.Combine(_dir, "Docs"));
+        File.WriteAllText(Path.Combine(_dir, "Docs", "API.md"), "x");
+
+        Assert.Equal("Docs/API.md", PathIdentity.OnDisk(_dir, "Docs/API.md"));
+        if (File.Exists(Path.Combine(_dir, "docs", "api.md")))
+            Assert.Equal("Docs/API.md", PathIdentity.OnDisk(_dir, "docs/api.md"));
+        else
+            Assert.Null(PathIdentity.OnDisk(_dir, "docs/api.md"));
+    }
+
+    [Fact]
     public void Distinct_places_differ() =>
         Assert.False(PathIdentity.Same(
             Directory.CreateDirectory(Path.Combine(_dir, "a")).FullName,

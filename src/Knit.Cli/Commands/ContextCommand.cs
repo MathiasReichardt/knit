@@ -118,7 +118,8 @@ public static class ContextCommand
             var kbDir = Path.GetFullPath(Knit.Core.Kb.KbLayout.KbDir(ctx.Root));
             var exists = PathContainment.IsContained(kbDir, absolute)
                 && !PathContainment.HasSymlinkBelow(Path.GetFullPath(ctx.Root), absolute)
-                && File.Exists(absolute);
+                && File.Exists(absolute)
+                && PathIdentity.ExistsAsSpelled(sourceDir, r.TargetPath);
             string? bucket = null;
             string? title = null;
             string? summary = null;

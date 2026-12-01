@@ -226,6 +226,34 @@ public class MoveVerifyRelinkTests
         Assert.Contains("doc:missing", r.Stdout);
     }
 
+    // Windows and macOS open a mis-cased name, Linux and the forge don't: the
+    // verdict is the same on every OS.
+    [Fact]
+    public void Verify_flags_a_target_whose_letter_case_differs_from_the_file()
+    {
+        using var root = new TempKnitRoot();
+        Init(root);
+        Directory.CreateDirectory(Path.Combine(root.Path, "src"));
+        File.WriteAllText(Path.Combine(root.Path, "src", "a.cs"), "x");
+        Assert.Equal(0, root.Run("kb", "add", "doc", "architecture").ExitCode);
+        File.AppendAllText(Path.Combine(root.Path, ".knit", "kb", "docs", "architecture.md"),
+            "\nSee `doc:Architecture` and [a](../../../src/A.cs), not [ok](../../../src/a.cs).\n");
+        Assert.Equal(0, root.Run("add", "task", "linked").ExitCode);
+        File.AppendAllText(ItemFixtures.FirstItemFile(root),
+            "\n## Links\n\n| Rel | Target | Notes |\n|---|---|---|\n" +
+            "| KB ref | [doc:Architecture](../kb/docs/Architecture.md) | |\n");
+
+        var r = root.Run("verify", "--json");
+
+        var json = JsonDocument.Parse(r.Stdout).RootElement;
+        var proseRef = Assert.Single(json.GetProperty("prose_refs").EnumerateArray());
+        Assert.Equal("case_mismatch", proseRef.GetProperty("reason").GetString());
+        Assert.Equal("doc:architecture", proseRef.GetProperty("candidates")[0].GetString());
+        var link = Assert.Single(json.GetProperty("prose_links").EnumerateArray());
+        Assert.Equal("../../../src/A.cs", link.GetProperty("target").GetString());
+        Assert.Contains("Architecture.md", Assert.Single(json.GetProperty("link_targets").EnumerateArray()).ToString());
+    }
+
     [Fact]
     public void Verify_finds_broken_design_prose_ref()
     {

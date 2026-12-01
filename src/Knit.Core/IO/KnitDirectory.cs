@@ -40,12 +40,13 @@ public static class KnitDirectory
     /// The existing file in <paramref name="dir"/> named <paramref name="name"/>
     /// in any letter case, or null. Listings match case-insensitively on every
     /// OS, so a <c>README.md</c> they show has to open on Linux too, not only
-    /// where the file system ignores case. The exact name wins when both exist.
+    /// where the file system ignores case. The exact name wins when both exist;
+    /// otherwise the result carries the on-disk name, on every OS.
     /// </summary>
     public static string? FindFile(string dir, string name)
     {
         var exact = Path.Combine(dir, name);
-        if (File.Exists(exact)) return exact;
+        if (File.Exists(exact) && PathIdentity.ExistsAsSpelled(dir, name)) return exact;
         if (name.AsSpan().IndexOfAny("*?<>\"") >= 0 || !Directory.Exists(dir)) return null;
         return EnumerateFiles(dir, name).FirstOrDefault();
     }

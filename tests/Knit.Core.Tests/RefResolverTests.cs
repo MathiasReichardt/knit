@@ -33,6 +33,15 @@ public class RefResolverTests : IDisposable
     }
 
     [Fact]
+    public void A_mis_cased_ref_resolves_to_the_ref_as_the_files_spell_it()
+    {
+        Assert.Equal(new Ref(Bucket.Feature, "storage"),
+            RefResolver.Resolve(new Ref(Bucket.Feature, "Storage"), _root).GetValueOrThrow().Ref);
+        Assert.Equal(new Ref(Bucket.Adr, "0007-utc-timestamps"),
+            RefResolver.Resolve(new Ref(Bucket.Adr, "0007-UTC-timestamps"), _root).GetValueOrThrow().Ref);
+    }
+
+    [Fact]
     public void Resolve_file_form_feature()
     {
         var resolved = RefResolver.Resolve(new Ref(Bucket.Feature, "storage"), _root).GetValueOrThrow();

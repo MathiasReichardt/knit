@@ -18,6 +18,9 @@ public static class PathIdentity
 
     public static bool Same(string a, string b)
     {
+        if (string.Equals(Path.TrimEndingDirectorySeparator(Path.GetFullPath(a)),
+                Path.TrimEndingDirectorySeparator(Path.GetFullPath(b)), StringComparison.Ordinal))
+            return true;
         var (ca, existsA) = Canonical(a);
         var (cb, existsB) = Canonical(b);
         if (string.Equals(ca, cb, StringComparison.Ordinal)) return true;
@@ -60,6 +63,45 @@ public static class PathIdentity
         }
         return (current, true);
     }
+
+    /// <summary>
+    /// Whether <paramref name="relative"/> names an existing file or folder
+    /// from <paramref name="baseDir"/> with every segment it adds spelled as on
+    /// disk. NTFS and APFS open <c>API.md</c> as <c>api.md</c>; Linux and the
+    /// forge don't, so a target that only resolves by case folding is missing.
+    /// <paramref name="baseDir"/> itself is taken as spelled.
+    /// </summary>
+    public static bool ExistsAsSpelled(string baseDir, string relative) =>
+        OnDisk(baseDir, relative) is { } onDisk
+        && string.Equals(onDisk, Normalize(relative), StringComparison.Ordinal);
+
+    /// <summary>
+    /// <paramref name="relative"/> with every segment it adds below
+    /// <paramref name="baseDir"/> in its on-disk case, <c>/</c>-separated, or
+    /// null when it names nothing.
+    /// </summary>
+    public static string? OnDisk(string baseDir, string relative)
+    {
+        var dir = Path.GetFullPath(baseDir);
+        if (!Path.Exists(Path.Combine(dir, relative))) return null;
+        if (Path.IsPathRooted(relative)) return Normalize(relative);
+        var spelled = new List<string>();
+        foreach (var segment in Segments(relative))
+        {
+            var name = segment;
+            if (segment == "..") dir = Path.GetDirectoryName(dir) ?? dir;
+            else if (Entry(dir, segment) is { } entry) dir = Path.Combine(dir, name = entry.Name);
+            else return null;
+            spelled.Add(name);
+        }
+        return string.Join('/', spelled);
+    }
+
+    private static string Normalize(string relative) => string.Join('/', Segments(relative));
+
+    private static IEnumerable<string> Segments(string relative) =>
+        relative.Split([Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar], StringSplitOptions.RemoveEmptyEntries)
+            .Where(s => s != ".");
 
     // The entry as listed by its directory: the exact name if present, else
     // the one a case-insensitive volume matched.

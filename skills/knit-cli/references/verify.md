@@ -34,6 +34,10 @@ doesn't. What matters for driving it:
   `*` is never a ref, so it is not checked. An `item:` ref must carry the full id:
   a prefix is flagged even while unique (`short_id`); an `ambiguous_id`
   finding lists the ids it matches.
+- **Letter case must match the files, on every OS.** A ref that names a doc
+  only by case folding is `case_mismatch` (the finding gives the right
+  spelling); a link, image or source `path:` that does is missing — Windows and
+  macOS open it, Linux and the forge don't.
 - **Section refs** (`<ref>#<anchor>`): `missing_section` when no heading has
   the anchor; `suffixed_anchor` when it targets a repeated heading's `-2` /
   `-3` anchor, which shifts when a same-named heading is added above — make

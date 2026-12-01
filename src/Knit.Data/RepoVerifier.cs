@@ -68,6 +68,9 @@ public static class RepoVerifier
         public const string Unresolved = "unresolved";
         public const string ShortId = "short_id";
         public const string AmbiguousId = "ambiguous_id";
+        /// <summary>The ref names a doc only by case folding; <see cref="ProseRef.Candidates"/>
+        /// holds it as the files spell it.</summary>
+        public const string CaseMismatch = "case_mismatch";
         public const string MissingSection = SectionCheck.MissingSection;
         public const string SuffixedAnchor = SectionCheck.SuffixedAnchor;
         /// <summary>A heading whose anchor reads <c>mermaid-&lt;n&gt;</c>: a link to it
@@ -248,7 +251,7 @@ public static class RepoVerifier
                 // broken. `knit link` validates what it can at write time.
                 if (ExternalRefs.IsExternal(row.Rel)) continue;
                 var abs = Path.GetFullPath(Path.Combine(sourceDir, row.TargetPath));
-                if (!LinkTargetExists(root, abs)) broken.Add(new BrokenLink(sourceFile, row, abs));
+                if (!LinkTargetExists(root, sourceDir, row.TargetPath)) broken.Add(new BrokenLink(sourceFile, row, abs));
             }
         }
         foreach (var file in KbLayout.EnumerateArtifactFiles(root))
@@ -257,8 +260,9 @@ public static class RepoVerifier
             foreach (var row in LinksTable.Parse(content))
             {
                 if (ExternalRefs.IsExternal(row.Rel)) continue;
-                var abs = Path.GetFullPath(Path.Combine(KbLayout.ArtifactSourceDir(file), row.TargetPath));
-                if (!LinkTargetExists(root, abs)) broken.Add(new BrokenLink(file, row, abs));
+                var sourceDir = KbLayout.ArtifactSourceDir(file);
+                var abs = Path.GetFullPath(Path.Combine(sourceDir, row.TargetPath));
+                if (!LinkTargetExists(root, sourceDir, row.TargetPath)) broken.Add(new BrokenLink(file, row, abs));
             }
         }
         return broken;
@@ -283,7 +287,8 @@ public static class RepoVerifier
                 if (!LinkPath.LooksLikeItemTarget(row.TargetPath)) continue;
                 if (LinkPath.ItemIdFromTarget(row.TargetPath) is not null) continue; // resolves fine
                 var abs = Path.GetFullPath(Path.Combine(sourceDir, row.TargetPath));
-                if (NetworkPath.Is(abs) || !File.Exists(abs)) continue; // already a BrokenLink — don't double-report
+                if (NetworkPath.Is(abs) || !File.Exists(abs) || !PathIdentity.ExistsAsSpelled(sourceDir, row.TargetPath))
+                    continue; // already a BrokenLink — don't double-report
                 malformed.Add(new MalformedItemLink(sourceFile, row, LinkPath.CandidateIdFromTarget(row.TargetPath) ?? string.Empty));
             }
         }
@@ -409,7 +414,7 @@ public static class RepoVerifier
                 continue;
             }
             var readme = ProjectsLayout.ReadmePath(root, item.Project);
-            if (!LinkTargetExists(root, readme))
+            if (!LinkTargetExists(root, ProjectsLayout.ProjectsDir(root), Path.GetRelativePath(ProjectsLayout.ProjectsDir(root), readme)))
                 issues.Add(new ProjectPointerIssue(file, item.Id, item.Type, item.Project,
                     $"dangling doc-folder slug — no file at {readme}"));
         }
@@ -1206,7 +1211,8 @@ public static class RepoVerifier
             if (string.IsNullOrEmpty(stored)) continue;
             var mount = FmString(fm, "mount");
             var mounted = !string.IsNullOrEmpty(mount);
-            if (mounted && !MountResolver.TryResolveDir(root, config, mount!, out _, out _)) continue;
+            var baseDir = root;
+            if (mounted && !MountResolver.TryResolveDir(root, config, mount!, out baseDir, out _)) continue;
 
             var target = MountResolver.ResolveSource(root, config, mount, stored);
             if (target.Reason is not null)
@@ -1217,7 +1223,7 @@ public static class RepoVerifier
             var scope = mounted ? TargetScope.Judged : ScopeOf(root, config, target.FullPath);
             if (scope == TargetScope.OutsideRepo)
                 issues.Add(new MissingSource(file, mount, stored, target.FullPath, OutsideRepoReason));
-            else if (scope == TargetScope.Judged && !File.Exists(target.FullPath) && !Directory.Exists(target.FullPath))
+            else if (scope == TargetScope.Judged && !PathIdentity.ExistsAsSpelled(baseDir, stored))
                 issues.Add(new MissingSource(file, mount, stored, target.FullPath, "does not exist"));
         }
         return issues;
@@ -1299,7 +1305,8 @@ public static class RepoVerifier
             }
             string path;
             bool exists;
-            try { (path, exists) = d.Resolve(root); }
+            DocRef onDisk;
+            try { (path, exists, onDisk) = d.Resolve(root); }
             catch (AmbiguousRefException ex)
             {
                 refs.Add(new ProseRef(file, d.ToString(), ProseRefReasons.AmbiguousId, ex.Candidates));
@@ -1310,9 +1317,16 @@ public static class RepoVerifier
                 refs.Add(new ProseRef(file, d.ToString(), ProseRefReasons.Unresolved, []));
                 return;
             }
+            // An ADR number prefix expands to the full slug; anything else that
+            // differs only resolved by case folding.
+            if (!onDisk.Doc.StartsWith(d.Doc, StringComparison.Ordinal))
+            {
+                refs.Add(new ProseRef(file, d.ToString(), ProseRefReasons.CaseMismatch, [onDisk.ToString()]));
+                return;
+            }
             if (d.SvgFile is { } svg)
             {
-                if (!File.Exists(Path.Combine(Path.GetDirectoryName(path)!, svg)))
+                if (!PathIdentity.ExistsAsSpelled(Path.GetDirectoryName(path)!, svg))
                     refs.Add(new ProseRef(file, d.ToString(), ProseRefReasons.Unresolved, []));
                 return;
             }
@@ -1356,7 +1370,7 @@ public static class RepoVerifier
                     var scope = ScopeOf(root, config, abs);
                     if (scope == TargetScope.OutsideRepo)
                         links.Add(new ProseLink(file, isImage, target, abs, ProseLinkReasons.OutsideRepo));
-                    else if (scope == TargetScope.Judged && !File.Exists(abs) && !Directory.Exists(abs))
+                    else if (scope == TargetScope.Judged && !PathIdentity.ExistsAsSpelled(sourceDir, clean))
                         links.Add(new ProseLink(file, isImage, target, abs, ProseLinkReasons.Missing));
                 }
             }
@@ -1638,8 +1652,12 @@ public static class RepoVerifier
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return ex.Message; }
     }
 
-    private static bool LinkTargetExists(string root, string abs) =>
-        (!NetworkPath.Is(abs) || IsUnder(Path.GetFullPath(root), abs)) && File.Exists(abs);
+    private static bool LinkTargetExists(string root, string baseDir, string relative)
+    {
+        var abs = Path.GetFullPath(Path.Combine(baseDir, relative));
+        return (!NetworkPath.Is(abs) || IsUnder(Path.GetFullPath(root), abs))
+            && File.Exists(abs) && PathIdentity.ExistsAsSpelled(baseDir, relative);
+    }
 
     private static bool IsUnder(string root, string candidate)
     {

@@ -39,20 +39,25 @@ public static class RefResolver
         {
             var active = DesignsLayout.DesignDocPath(repoRoot, r.Slug);
             if (File.Exists(active))
-                return OperationResult.Ok(new ResolvedRef(r, active, true));
+                return OperationResult.Ok(new ResolvedRef(
+                    OnDisk(r, DesignsLayout.DesignsDir(repoRoot), $"{r.Slug}-design.md", s => s[..^"-design.md".Length]),
+                    active, true));
             // Archive fallback: completed/<slug>/<cycle>-design.md — the
             // cycle stem may differ from the slug, so match any design doc
             // under the slug's completed subtree.
             var archived = DesignsLayout.CompletedDesignDocs(repoRoot, r.Slug);
             if (archived.Count > 0)
-                return OperationResult.Ok(new ResolvedRef(r, archived[0], true));
+                return OperationResult.Ok(new ResolvedRef(
+                    OnDisk(r, DesignsLayout.CompletedDir(repoRoot), r.Slug, s => s), archived[0], true));
             return OperationResult.Ok(new ResolvedRef(r, active, false));
         }
 
         if (r.Bucket == Bucket.Project)
         {
             var readme = Knit.Core.Projects.ProjectsLayout.ReadmePath(repoRoot, r.Slug);
-            return OperationResult.Ok(new ResolvedRef(r, readme, File.Exists(readme)));
+            return OperationResult.Ok(File.Exists(readme)
+                ? new ResolvedRef(OnDisk(r, Knit.Core.Projects.ProjectsLayout.ProjectsDir(repoRoot), r.Slug, s => s), readme, true)
+                : new ResolvedRef(r, readme, false));
         }
 
         var kbDir = System.IO.Path.Combine(RepoDiscovery.KnitDir(repoRoot), "kb");
@@ -82,12 +87,18 @@ public static class RefResolver
 
         var filePath = System.IO.Path.Combine(bucketDir, r.Slug + ".md");
         if (KnitDirectory.FindFile(System.IO.Path.GetDirectoryName(filePath)!, System.IO.Path.GetFileName(filePath)) is { } flat)
-            return OperationResult.Ok(new ResolvedRef(r, flat, true));
+            return OperationResult.Ok(new ResolvedRef(
+                OnDisk(r, bucketDir, System.IO.Path.GetRelativePath(bucketDir, flat), s => s[..^".md".Length]), flat, true));
 
         if (r.Bucket.AllowsGrowToFolder()
             && KnitDirectory.FindFile(System.IO.Path.Combine(bucketDir, r.Slug), DocFolder.ReadmeFileName) is { } folderPath)
-            return OperationResult.Ok(new ResolvedRef(r, folderPath, true));
+            return OperationResult.Ok(new ResolvedRef(OnDisk(r, bucketDir, r.Slug, s => s), folderPath, true));
 
         return OperationResult.Ok(new ResolvedRef(r, filePath, false));
     }
+
+    // The ref as the files spell it, so a writer stores what opens on every
+    // OS and verify can flag a ref that only resolves by case folding.
+    private static Ref OnDisk(Ref r, string baseDir, string relative, Func<string, string> toSlug) =>
+        PathIdentity.OnDisk(baseDir, relative) is { } onDisk ? r with { Slug = toSlug(onDisk) } : r;
 }

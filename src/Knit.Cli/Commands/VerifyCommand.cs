@@ -303,7 +303,7 @@ public static class VerifyCommand
                         $"{{\"source\":\"{Escape(p.SourcePath)}\"," +
                         $"\"ref\":\"{Escape(p.Ref)}\"," +
                         $"\"reason\":\"{p.Reason}\"," +
-                        $"\"candidates\":[{string.Join(',', p.Candidates.Select(c => $"\"{c}\""))}]}}");
+                        $"\"candidates\":[{string.Join(',', p.Candidates.Select(c => $"\"{Escape(c)}\""))}]}}");
                 }
                 sw.Write("],\"prose_links\":[");
                 for (var i = 0; i < proseLinks.Count; i++)
@@ -833,6 +833,8 @@ public static class VerifyCommand
         RepoVerifier.ProseRefReasons.AmbiguousId =>
             $" [dim]ambiguous short id — matches {string.Join(", ", p.Candidates.Take(5))}" +
             (p.Candidates.Count > 5 ? $" +{p.Candidates.Count - 5} more" : "") + "[/]",
+        RepoVerifier.ProseRefReasons.CaseMismatch =>
+            $" [dim]letter case differs from the file — write {Markup.Escape(p.Candidates[0])}[/]",
         RepoVerifier.ProseRefReasons.MissingSection =>
             " [dim]no such section — list the anchors with 'knit ref show <ref> --sections'[/]",
         RepoVerifier.ProseRefReasons.SuffixedAnchor =>

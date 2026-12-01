@@ -147,7 +147,7 @@ export interface ProseRefRow {
   source: string
   ref: string
   // unresolved | short_id (one candidate — `knit relink` expands it) | ambiguous_id
-  // | missing_section | suffixed_anchor | reserved_anchor (the ref is `<doc>#mermaid-<n>`)
+  // | case_mismatch (one candidate — the ref as the file is spelled) | missing_section | suffixed_anchor | reserved_anchor (the ref is `<doc>#mermaid-<n>`)
   reason: string
   candidates: string[]
 }

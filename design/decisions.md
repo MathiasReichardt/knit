@@ -56,6 +56,12 @@ authoritative; frontmatter `parent` is a derived convenience kept in sync on eve
 In body text a reference is `` `adr:…` `` / `` `item:<full-id>` ``; `knit verify` checks both forms.
 - **Why:** prose paths rot silently on every move; typed refs resolve by identity and are mechanically checkable.
 
+### Links and refs match the files' letter case exactly, on every OS
+A link, image or source `path:` that only resolves by case folding is missing in `knit verify`; a ref is `case_mismatch`.
+- **Why:** Windows and macOS open `API.md` as `api.md`, Linux and the forge don't — a link that verifies on one OS
+  and breaks on another is exactly what verify exists to catch, and a repo is read on all of them.
+- **Rejected:** following each OS's own case rule (verify green on Windows, links broken on Linux).
+
 ### `format_version` stamps the on-disk contract; stamp + guard, no migration engine
 An integer in `.knit/config.json` (missing = `1`), `1` for the whole M-series. A newer repo version makes the CLI
 refuse every command except `version`; the SPA warns instead.

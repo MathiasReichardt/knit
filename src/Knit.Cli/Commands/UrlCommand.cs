@@ -63,7 +63,7 @@ public static class UrlCommand
                 error = $"a share link names the doc — drop '#{d.Fragment}'";
                 return null;
             }
-            var (path, exists) = d.Resolve(ctx.Root);
+            var (path, exists, _) = d.Resolve(ctx.Root);
             if (exists) return path;
             error = $"{d.Doc} not found";
             return null;
