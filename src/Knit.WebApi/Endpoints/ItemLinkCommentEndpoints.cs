@@ -93,7 +93,7 @@ public static class ItemLinkCommentEndpoints
                         $"unresolved kb ref '{kbRef}': no file at {resolved.Path}");
 
                 var path = LinkPath.Relative(sourceDir, resolved.Path);
-                var text = kbRef.ToString();
+                var text = resolved.Ref.ToString();
                 var rows = current.LinkRows.ToList();
                 var existing = -1;
                 for (var i = 0; i < rows.Count; i++)

@@ -107,10 +107,10 @@ public static class LinkCommands
                         $"unresolved kb ref '{r}': no file at {resolved.Path}. " +
                         KbResolveHint.For(new KbStore(ctx.Root, ctx.Yaml), r),
                         ErrorCode.NotFound, json);
-                var updated = ItemUtils.WithKbRef(ctx, item, r, resolved.Path, note);
+                var updated = ItemUtils.WithKbRef(ctx, item, resolved.Ref, resolved.Path, note);
                 ItemUtils.Save(ctx, updated);
                 if (json) { Out.EmitMutated(ctx, updated); return 0; }
-                AnsiConsole.MarkupLine($"[green]linked[/] {Out.Titled(ctx, item)} KB ref → {Markup.Escape(r.ToString())}");
+                AnsiConsole.MarkupLine($"[green]linked[/] {Out.Titled(ctx, item)} KB ref → {Markup.Escape(resolved.Ref.ToString())}");
                 return 0;
             }
 

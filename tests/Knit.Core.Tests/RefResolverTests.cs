@@ -42,6 +42,25 @@ public class RefResolverTests : IDisposable
     }
 
     [Fact]
+    public void A_ref_found_by_case_folding_resolves_to_the_path_as_the_files_spell_it()
+    {
+        var mixed = Path.Combine(_root, ".knit", "kb", "docs", "Security", "Threat-Model.md");
+        if (!File.Exists(mixed)) return;
+
+        var doc = RefResolver.Resolve(new Ref(Bucket.Doc, "Security/Threat-Model"), _root).GetValueOrThrow();
+        Assert.Equal(new Ref(Bucket.Doc, "security/threat-model"), doc.Ref);
+        Assert.EndsWith(Path.Combine("docs", "security", "threat-model.md"), doc.Path, StringComparison.Ordinal);
+
+        var folder = RefResolver.Resolve(new Ref(Bucket.Feature, "User-Mgmt"), _root).GetValueOrThrow();
+        Assert.Equal(new Ref(Bucket.Feature, "user-mgmt"), folder.Ref);
+        Assert.EndsWith(Path.Combine("user-mgmt", "readme.md"), folder.Path, StringComparison.Ordinal);
+
+        var design = RefResolver.Resolve(new Ref(Bucket.Design, "Old-Cycle"), _root).GetValueOrThrow();
+        Assert.Equal(new Ref(Bucket.Design, "old-cycle"), design.Ref);
+        Assert.EndsWith(Path.Combine("old-cycle", "m1a-design.md"), design.Path, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Resolve_file_form_feature()
     {
         var resolved = RefResolver.Resolve(new Ref(Bucket.Feature, "storage"), _root).GetValueOrThrow();

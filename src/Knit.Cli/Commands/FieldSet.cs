@@ -40,6 +40,7 @@ public static class FieldSet
                         return Result.Fail(
                             $"no design '{value}' found (expected {Knit.Core.Designs.DesignsLayout.DesignDocPath(ctx.Root, value)}); create it with `knit design new {value}`",
                             ErrorCode.NotFound);
+                    value = resolved.Ref.Slug;
                 }
                 return Result.Ok(item with { Design = string.IsNullOrEmpty(value) ? null : value }, value);
             }
@@ -53,11 +54,14 @@ public static class FieldSet
                 {
                     if (item.Type != ItemType.Project)
                         return Result.Fail($"project is a project-only field; {Out.TitledPlain(ctx, item)} is a {item.Type.ToWire()}", ErrorCode.BadArgument);
-                    var readme = Knit.Core.Projects.ProjectsLayout.ReadmePath(ctx.Root, value);
-                    if (!File.Exists(readme))
+                    var resolved = Knit.Core.Refs.RefResolver
+                        .Resolve(new Knit.Core.Refs.Ref(Knit.Core.Refs.Bucket.Project, value), ctx.Root)
+                        .GetValueOrThrow();
+                    if (!resolved.Exists)
                         return Result.Fail(
-                            $"no project doc folder '{value}' found (expected {readme}); create it with `knit project new {value}`",
+                            $"no project doc folder '{value}' found (expected {resolved.Path}); create it with `knit project new {value}`",
                             ErrorCode.NotFound);
+                    value = resolved.Ref.Slug;
                 }
                 return Result.Ok(item with { Project = string.IsNullOrEmpty(value) ? null : value }, value);
             }

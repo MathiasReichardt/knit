@@ -39,16 +39,18 @@ public static class RefResolver
         {
             var active = DesignsLayout.DesignDocPath(repoRoot, r.Slug);
             if (File.Exists(active))
-                return OperationResult.Ok(new ResolvedRef(
-                    OnDisk(r, DesignsLayout.DesignsDir(repoRoot), $"{r.Slug}-design.md", s => s[..^"-design.md".Length]),
-                    active, true));
+                return OperationResult.Ok(Found(r, DesignsLayout.DesignsDir(repoRoot), active, s => s[..^"-design.md".Length]));
             // Archive fallback: completed/<slug>/<cycle>-design.md — the
             // cycle stem may differ from the slug, so match any design doc
             // under the slug's completed subtree.
             var archived = DesignsLayout.CompletedDesignDocs(repoRoot, r.Slug);
             if (archived.Count > 0)
-                return OperationResult.Ok(new ResolvedRef(
-                    OnDisk(r, DesignsLayout.CompletedDir(repoRoot), r.Slug, s => s), archived[0], true));
+            {
+                var completedDir = DesignsLayout.CompletedDir(repoRoot);
+                var depth = System.IO.Path.GetRelativePath(System.IO.Path.Combine(completedDir, r.Slug), archived[0])
+                    .Split(System.IO.Path.DirectorySeparatorChar, System.IO.Path.AltDirectorySeparatorChar).Length;
+                return OperationResult.Ok(Found(r, completedDir, archived[0], s => Parent(s, depth)));
+            }
             return OperationResult.Ok(new ResolvedRef(r, active, false));
         }
 
@@ -56,7 +58,7 @@ public static class RefResolver
         {
             var readme = Knit.Core.Projects.ProjectsLayout.ReadmePath(repoRoot, r.Slug);
             return OperationResult.Ok(File.Exists(readme)
-                ? new ResolvedRef(OnDisk(r, Knit.Core.Projects.ProjectsLayout.ProjectsDir(repoRoot), r.Slug, s => s), readme, true)
+                ? Found(r, Knit.Core.Projects.ProjectsLayout.ProjectsDir(repoRoot), readme, s => Parent(s, 1))
                 : new ResolvedRef(r, readme, false));
         }
 
@@ -87,18 +89,25 @@ public static class RefResolver
 
         var filePath = System.IO.Path.Combine(bucketDir, r.Slug + ".md");
         if (KnitDirectory.FindFile(System.IO.Path.GetDirectoryName(filePath)!, System.IO.Path.GetFileName(filePath)) is { } flat)
-            return OperationResult.Ok(new ResolvedRef(
-                OnDisk(r, bucketDir, System.IO.Path.GetRelativePath(bucketDir, flat), s => s[..^".md".Length]), flat, true));
+            return OperationResult.Ok(Found(r, bucketDir, flat, s => s[..^".md".Length]));
 
         if (r.Bucket.AllowsGrowToFolder()
             && KnitDirectory.FindFile(System.IO.Path.Combine(bucketDir, r.Slug), DocFolder.ReadmeFileName) is { } folderPath)
-            return OperationResult.Ok(new ResolvedRef(OnDisk(r, bucketDir, r.Slug, s => s), folderPath, true));
+            return OperationResult.Ok(Found(r, bucketDir, folderPath, s => Parent(s, 1)));
 
         return OperationResult.Ok(new ResolvedRef(r, filePath, false));
     }
 
-    // The ref as the files spell it, so a writer stores what opens on every
-    // OS and verify can flag a ref that only resolves by case folding.
-    private static Ref OnDisk(Ref r, string baseDir, string relative, Func<string, string> toSlug) =>
-        PathIdentity.OnDisk(baseDir, relative) is { } onDisk ? r with { Slug = toSlug(onDisk) } : r;
+    // The ref and path as the files spell them, so a writer stores what opens
+    // on every OS and verify can flag a ref that only resolves by case folding.
+    private static ResolvedRef Found(Ref r, string baseDir, string file, Func<string, string> toSlug) =>
+        PathIdentity.OnDisk(baseDir, System.IO.Path.GetRelativePath(baseDir, file)) is { } onDisk
+            ? new ResolvedRef(r with { Slug = toSlug(onDisk) }, System.IO.Path.Combine(baseDir, onDisk.Replace('/', System.IO.Path.DirectorySeparatorChar)), true)
+            : new ResolvedRef(r, file, true);
+
+    private static string Parent(string relative, int levels)
+    {
+        for (var i = 0; i < levels; i++) relative = relative[..relative.LastIndexOf('/')];
+        return relative;
+    }
 }
