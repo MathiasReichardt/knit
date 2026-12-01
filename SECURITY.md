@@ -13,13 +13,15 @@ There is no guaranteed support or fix timeline.
 - **`knit web`:** a local server for the browser UI. Its API has **no
   authentication** and includes every write the CLI has.
   - Binds `127.0.0.1` by default: only your own machine can reach it.
-  - Answers only requests addressed to `localhost` / a loopback IP (blocks DNS
-    rebinding), and refuses writes coming from other websites' pages: a write
-    with a foreign `Origin` gets a 403, and every write must send
-    `Content-Type: application/json` (even without a body), which a page on
-    another site can't send without a CORS preflight the API never grants.
+  - Answers only requests addressed to `localhost`, a loopback IP or a name you
+    pass with `--allowed-host`, and refuses writes coming from other websites'
+    pages. Scripts calling the API send `Content-Type: application/json` on
+    every write (see the README).
   - `--host <ip>` widens the bind for a container or dev box. Then **anyone who
-    can reach the port can edit the repo**. Knit warns when you do this.
+    can reach the port can edit the repo**. Knit warns when you do this. A
+    website you visit still can't reach it: Knit answers IP addresses, and host
+    names only when you pass them with `--allowed-host`. Allow only names whose
+    DNS you control.
 - **Repo content is treated as untrusted:** rendered markdown is sanitized,
   Mermaid diagrams render in strict mode, a Content-Security-Policy limits what
   injected content can do, and file endpoints can't reach outside the Knit root
@@ -27,6 +29,8 @@ There is no guaranteed support or fix timeline.
 - **External images load:** a doc that links an `https:` image makes your
   browser fetch it when you view the doc, so that host sees your IP and when
   you read it — the same as viewing a web page.
+- **PDFs open in your browser's own viewer**; that viewer, not Knit, contains
+  scripts or forms in a PDF.
 
 ## Running Knit in a repo you don't trust
 
@@ -64,7 +68,8 @@ and commands from it with the same care as any code you check out.
 
 Ways to break the guarantees above without the user opting out of them:
 
-- another website reading or changing a repo through a default `knit web`
+- another website reading or changing a repo through `knit web`, also one
+  started with `--host`
 - script injection (XSS) through repo content shown in the web UI
 - reading or writing files outside the Knit root
 - repo content making Knit run a program, open a network path or drive the
@@ -75,8 +80,10 @@ Ways to break the guarantees above without the user opting out of them:
 
 Things that follow from the design and are documented:
 
-- anything reachable because `knit web` was started with `--host` (that's the
-  documented trade-off)
+- anyone who can reach the port of a `knit web` started with `--host` (that's
+  the documented trade-off)
+- DNS rebinding through a name you allowed with `--allowed-host`
+- a bug in the browser's PDF viewer
 - a host learning that you viewed a doc through an external image it links
 - attacks that already need code running as your user on your machine
 - vulnerabilities in dependencies that Knit's usage doesn't trigger (report

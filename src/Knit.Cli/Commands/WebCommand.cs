@@ -19,6 +19,11 @@ public static class WebCommand
         var rootOpt = new Option<string?>("--root") { Description = "Repo root containing .knit/ (default: found like every other command, knit root redirect included)" };
         var portOpt = new Option<int?>("--port") { Description = $"Port to bind; fails if taken (default {DefaultPort}, which falls back to a free port if taken)" };
         var hostOpt = new Option<string?>("--host") { Description = "Bind address (default 127.0.0.1). 0.0.0.0 exposes the UI — and its mutators — to the network" };
+        var allowedHostOpt = new Option<string[]>("--allowed-host")
+        {
+            Description = "Host name the server answers to besides localhost and IP addresses, e.g. a container or proxy name; only names whose DNS you control (repeatable)",
+            AllowMultipleArgumentsPerToken = false,
+        };
         var randomOpt = new Option<bool>("--random") { Description = "Bind a random free port" };
         var openOpt = new Option<bool>("--open") { Description = "Open the browser (default)", DefaultValueFactory = _ => true };
         var noOpenOpt = new Option<bool>("--no-open") { Description = "Suppress opening the browser" };
@@ -27,6 +32,7 @@ public static class WebCommand
         cmd.Options.Add(rootOpt);
         cmd.Options.Add(portOpt);
         cmd.Options.Add(hostOpt);
+        cmd.Options.Add(allowedHostOpt);
         cmd.Options.Add(randomOpt);
         cmd.Options.Add(openOpt);
         cmd.Options.Add(noOpenOpt);
@@ -46,7 +52,10 @@ public static class WebCommand
             var hostRaw = parse.GetValue(hostOpt);
             if (!BindAddress.TryParse(hostRaw, out var bind))
                 return Out.Error($"invalid --host '{hostRaw}'. Use an IP address, 'localhost', or 0.0.0.0 for every interface.", ErrorCode.BadArgument);
-            return Run(root, bind, port, random, openBrowser: !noOpen, enableWatch: !noWatch, logLevel: logLevel);
+            var allowedHosts = parse.GetValue(allowedHostOpt) ?? [];
+            if (allowedHosts.FirstOrDefault(h => Uri.CheckHostName(h) != UriHostNameType.Dns) is { } badHost)
+                return Out.Error($"invalid --allowed-host '{badHost}'. Use a bare host name, without scheme, port or wildcard.", ErrorCode.BadArgument);
+            return Run(root, bind, allowedHosts, port, random, openBrowser: !noOpen, enableWatch: !noWatch, logLevel: logLevel);
         });
         return cmd;
     }
@@ -68,7 +77,7 @@ public static class WebCommand
         }
     }
 
-    private static int Run(string? root, BindAddress bind, int? port, bool random, bool openBrowser, bool enableWatch, LogLevel logLevel)
+    private static int Run(string? root, BindAddress bind, string[] allowedHosts, int? port, bool random, bool openBrowser, bool enableWatch, LogLevel logLevel)
     {
         // Same resolution as every other command, redirect included — the
         // SPA must show the state the CLI writes to, not the checkout's own.
@@ -92,6 +101,7 @@ public static class WebCommand
 
         var options = WebApiOptions.ForRoot(resolution);
         options.Bind = bind;
+        options.AllowedHosts = allowedHosts;
         options.Port = chosen;
         options.OpenBrowser = openBrowser;
         options.EnableStaticFiles = true;

@@ -563,11 +563,19 @@ all-or-nothing. `rank` is not patchable.
 
 ### Cross-site writes: foreign `Origin` refused, and every write must be `application/json`
 `RequestOriginGuard`: a write (not GET / HEAD / OPTIONS) with a foreign `Origin` gets 403; one without
-`Content-Type: application/json` gets 415, bodyless ones included. A loopback bind also refuses a non-loopback `Host`.
+`Content-Type: application/json` gets 415, bodyless ones included.
 - **Why:** the `Origin` check alone trusts the browser to send it; a JSON content type forces a CORS preflight the API
   never grants, so no page can fire the write. Endpoints parse `req.Body` themselves, so a `text/plain` POST would land.
 - **Rejected:** a custom header (same effect, less conventional for curl users); `Sec-Fetch-Site` (also a browser signal);
   a CSRF token (needs a session the API doesn't have).
+
+### `Host` must be loopback, an IP literal on a wide bind, or a name passed with `--allowed-host`
+Every bind answers `localhost`, loopback IPs and `--allowed-host` names; `--host` adds any IP literal. Anything else: 403.
+- **Why:** a DNS-rebinding page sends its own domain as `Host`, then passes the `Origin` and content-type checks as
+  same-origin; a wildcard bind covers loopback, so any site the user visits could do it. An IP-literal page has no name to
+  rebind. Same rule as Vite / webpack-dev-server `allowedHosts`.
+- **Rejected:** no check on a wide bind (rebinding from any visited site); only naming rebinding in the warning (leaves
+  the hole); allowlisting the machine's interface IPs and host name (enumeration per OS, misses container port mapping).
 
 ### The SPA never writes config, mounts or identity — it shows the CLI command to copy (except `repo_name`)
 `/api/config` and `/api/mounts` are read-only (only `repo_name` renames in place, refused while `config.local.json` sets it); `identity_drift` repair is a copy-command. The user-scope conventions file is
@@ -605,6 +613,9 @@ unresolved without a file call; a mount on a share works from `config.local.json
 ### Raw bytes only for an allow-listed set of types; SVG is never served raw
 `/api/raw`: png/jpg/gif/webp/avif/pdf, fixed content type, `nosniff`. SVG goes through `/api/file` → DOMPurify → inline.
 - **Why:** repo files come from whoever pushed; sniffed HTML or raw SVG would run script in the origin of the mutating API.
+- PDFs are served inline: the browser's built-in viewer runs in its own context, so the PDF's scripts don't get the API
+  origin; SECURITY.md names the viewer as the boundary. **Rejected:** `attachment` (no in-browser view for a viewer-bug
+  risk); `CSP: sandbox` (some browsers then refuse to render the PDF; untested).
 
 ## Search
 

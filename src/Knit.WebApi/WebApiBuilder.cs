@@ -90,7 +90,7 @@ public static class WebApiBuilder
             // Another site's <img src=…/api/raw> would learn which repo images exist.
             ctx.Response.Headers["Cross-Origin-Resource-Policy"] = "same-origin";
             var refusal = RequestOriginGuard.Reject(
-                options.Bind, ctx.Request.Scheme, ctx.Request.Method, ctx.Request.Host,
+                options.Bind, options.AllowedHosts, ctx.Request.Scheme, ctx.Request.Method, ctx.Request.Host,
                 ctx.Request.Headers.Origin, ctx.Request.ContentType);
             if (refusal is null)
             {

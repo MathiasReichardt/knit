@@ -28,4 +28,20 @@ public class WebPortTests
             occupier.Stop();
         }
     }
+
+    [Theory]
+    [InlineData("devbox:5174")]
+    [InlineData("http://devbox")]
+    [InlineData("*")]
+    public void An_allowed_host_must_be_a_bare_name(string name)
+    {
+        using var root = new TempKnitRoot();
+        Assert.Equal(0, root.Run("init", "--handle", "a", "--display", "A", "--non-interactive").ExitCode);
+
+        var r = root.Run("web", "--allowed-host", name, "--no-open");
+
+        Assert.NotEqual(0, r.ExitCode);
+        Assert.Contains($"invalid --allowed-host '{name}'", r.Stderr);
+        Assert.DoesNotContain("listening", r.Stdout);
+    }
 }

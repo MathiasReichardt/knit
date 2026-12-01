@@ -127,6 +127,9 @@ Group → commands. Run `knit <cmd> --help` for flags.
   another machine, and say why it matters: the API is unauthenticated and has
   every mutator the CLI has, so a non-loopback bind grants write access to
   anyone who can reach the port. The command warns on stderr when it does.
+  The server answers IP addresses and `localhost` only; a host name (container,
+  proxy, alias) needs `--allowed-host <name>`, else 403 — only a name whose
+  DNS the user controls, since an allowed name reopens DNS rebinding.
 
 ## Gotchas (the bits `--help` doesn't shout about)
 
