@@ -121,6 +121,35 @@ public class KbRefLinkTests
         }
     }
 
+    // Linux holds `architecture.md` and `Architecture.md` side by side: each
+    // command acts on the entry named, never on its case twin.
+    [Fact]
+    public void Unlink_and_rename_leave_the_case_twin_alone()
+    {
+        if (!OperatingSystem.IsLinux()) return;
+        var (root, id) = BuildItemAndKb();
+        using (root)
+        {
+            var docs = Path.Combine(root.Path, ".knit", "kb", "docs");
+            File.Copy(Path.Combine(docs, "architecture.md"), Path.Combine(docs, "Architecture.md"));
+            Assert.Equal(0, root.Run("link", id, "--kb-ref", "doc:architecture").ExitCode);
+            Assert.Equal(0, root.Run("link", id, "--kb-ref", "doc:Architecture").ExitCode);
+            var itemFile = ItemFixtures.FirstItemFile(root);
+            File.AppendAllText(itemFile, "\nSee [upper](../kb/docs/Architecture.md).\n");
+
+            Assert.Equal(0, root.Run("kb", "rename", "doc:architecture", "layout").ExitCode);
+            var renamed = File.ReadAllText(itemFile);
+            Assert.Contains("doc:layout", renamed);
+            Assert.Contains("doc:Architecture", renamed);
+            Assert.Contains("(../kb/docs/Architecture.md)", renamed);
+
+            Assert.Equal(0, root.Run("unlink", id, "doc:Architecture").ExitCode);
+            var unlinked = File.ReadAllText(itemFile);
+            Assert.Contains("doc:layout", unlinked);
+            Assert.DoesNotContain("doc:Architecture", unlinked);
+        }
+    }
+
     [Fact]
     public void Unlink_removes_kbref_row()
     {

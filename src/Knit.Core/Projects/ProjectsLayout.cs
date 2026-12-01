@@ -1,6 +1,7 @@
 using Knit.Core.Discovery;
 using Knit.Core.DocFolders;
 using Knit.Core.IO;
+using Knit.Core.Paths;
 
 namespace Knit.Core.Projects;
 
@@ -37,6 +38,22 @@ public static class ProjectsLayout
 
     public static string MilestonePath(string repoRoot, string projectSlug, string milestoneSlug) =>
         Path.Combine(MilestonesDir(repoRoot, projectSlug), $"{milestoneSlug}.md");
+
+    /// <summary>
+    /// The milestone with its project and slug as the files spell them, so a
+    /// writer stores what opens on every OS; null when there is none.
+    /// </summary>
+    public static (string Project, string Slug, string Path)? FindMilestone(
+        string repoRoot, string projectSlug, string milestoneSlug)
+    {
+        var path = MilestonePath(repoRoot, projectSlug, milestoneSlug);
+        if (!File.Exists(path)) return null;
+        var dir = ProjectsDir(repoRoot);
+        var segs = PathIdentity.OnDisk(dir, Path.GetRelativePath(dir, path))?.Split('/');
+        return segs is [var project, MilestonesDirName, var file]
+            ? (project, file[..^".md".Length], Path.Combine(dir, project, MilestonesDirName, file))
+            : (projectSlug, milestoneSlug, path);
+    }
 
     /// <summary>Project folder slugs, sorted. A folder is a project folder by
     /// existing — a missing <c>readme.md</c> is a verify finding, not a skip.</summary>

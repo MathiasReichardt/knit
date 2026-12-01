@@ -58,7 +58,8 @@ In body text a reference is `` `adr:…` `` / `` `item:<full-id>` ``; `knit veri
 
 ### Links and refs match the files' letter case exactly, on every OS
 A link, image or source `path:` that only resolves by case folding is missing in `knit verify`; a ref is `case_mismatch`.
-Writers (`link --kb-ref`, `set design=` / `project=`, `knit url`) store the files' spelling, not the typed one.
+Writers (`link --kb-ref` / `--milestone`, `set design=` / `project=`, milestone rename / move, `knit url`) store the
+files' spelling, not the typed one; rewrites and `unlink` match a target path exactly, so `Foo/` and `foo/` stay apart.
 - **Why:** Windows and macOS open `API.md` as `api.md`, Linux and the forge don't — a link that verifies on one OS
   and breaks on another is exactly what verify exists to catch, and a repo is read on all of them.
 - **Rejected:** following each OS's own case rule (verify green on Windows, links broken on Linux); refusing a

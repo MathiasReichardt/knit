@@ -854,7 +854,7 @@ public static class RepoVerifier
                     results.Add(new StrayFile(file, "no body links to it — link it from the doc it belongs to, or delete it"));
                 else if (file.EndsWith(".svg", StringComparison.OrdinalIgnoreCase)
                          && !sources.Any(s => string.Equals(Path.GetDirectoryName(s), Path.GetDirectoryName(file),
-                             StringComparison.OrdinalIgnoreCase)))
+                             StringComparison.Ordinal)))
                     results.Add(new StrayFile(file,
                         "an SVG sits next to the doc that embeds it — move it beside the linking doc"));
             }
@@ -865,7 +865,7 @@ public static class RepoVerifier
     /// <summary>Every existing file a body links by relative path, with the bodies that link it.</summary>
     private static Dictionary<string, List<string>> LinkedFiles(ItemStore store, string root)
     {
-        var map = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
+        var map = new Dictionary<string, List<string>>(StringComparer.Ordinal);
         foreach (var file in ProseFiles(store, root))
         {
             string content;

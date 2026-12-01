@@ -315,6 +315,30 @@ public class ProjectMilestoneTests
         Assert.Equal(0, root.Run("project", "milestone", "show", "relaunch/beta-2", "--json").ExitCode);
     }
 
+    // NTFS / APFS find `Relaunch/Beta`; the rows still name the files' spelling.
+    [Fact]
+    public void Milestone_link_and_rename_by_a_mis_cased_ref_use_the_files_spelling()
+    {
+        using var root = Init();
+        Assert.Equal(0, root.Run("project", "new", "relaunch", "--roadmap").ExitCode);
+        Assert.Equal(0, root.Run("project", "milestone", "new", "relaunch", "beta").ExitCode);
+        var task = Add(root, "task", "linked work");
+        var link = root.Run("link", task, "--milestone", "Relaunch/Beta");
+        if (!File.Exists(Path.Combine(root.Path, ".knit", "projects", "Relaunch", "milestones", "Beta.md")))
+        {
+            Assert.NotEqual(0, link.ExitCode);
+            return;
+        }
+        Assert.Equal(0, link.ExitCode);
+        Assert.Equal(0, root.Run("verify").ExitCode);
+
+        var rn = root.Run("project", "milestone", "rename", "Relaunch/Beta", "beta-2", "--json");
+        Assert.Equal(0, rn.ExitCode);
+        Assert.Equal(task, Assert.Single(JsonDocument.Parse(rn.Stdout).RootElement
+            .GetProperty("repointed_item_ids").EnumerateArray()).GetString());
+        Assert.Equal(0, root.Run("verify").ExitCode);
+    }
+
     [Fact]
     public void Milestone_delete_leaves_backlinks_dangling_by_default_and_scrubs_on_flag()
     {

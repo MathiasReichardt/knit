@@ -32,32 +32,34 @@ public static class MilestoneResolver
             var slug = s[(slash + 1)..];
             if (project.Length == 0 || slug.Length == 0 || slug.Contains('/'))
                 return (null, $"malformed milestone ref '{s}' — expected <slug> or <project>/<slug>");
-            var path = ProjectsLayout.MilestonePath(root, project, slug);
-            return File.Exists(path)
-                ? (new Target(project, slug, path), null)
-                : (null, $"no milestone '{s}' (expected {path})");
+            return Find(root, project, slug) is { } found
+                ? (found, null)
+                : (null, $"no milestone '{s}' (expected {ProjectsLayout.MilestonePath(root, project, slug)})");
         }
 
         // Bare slug: prefer the context item's own project scope.
         if (context is not null && ProjectScopeOf(store, context) is { } scope)
         {
-            var path = ProjectsLayout.MilestonePath(root, scope, s);
-            return File.Exists(path)
-                ? (new Target(scope, s, path), null)
-                : (null, $"no milestone '{s}' in project '{scope}' (expected {path}); use <project>/<slug> to link across projects");
+            return Find(root, scope, s) is { } found
+                ? (found, null)
+                : (null, $"no milestone '{s}' in project '{scope}' (expected {ProjectsLayout.MilestonePath(root, scope, s)}); use <project>/<slug> to link across projects");
         }
 
         // Global scan — unambiguous match required.
         var candidates = ProjectsLayout.ProjectSlugs(root)
-            .Where(p => File.Exists(ProjectsLayout.MilestonePath(root, p, s)))
+            .Select(p => Find(root, p, s))
+            .OfType<Target>()
             .ToList();
         return candidates.Count switch
         {
             0 => (null, $"no milestone '{s}' in any project under .knit/projects/"),
-            1 => (new Target(candidates[0], s, ProjectsLayout.MilestonePath(root, candidates[0], s)), null),
-            _ => (null, $"milestone '{s}' is ambiguous (in projects: {string.Join(", ", candidates)}); use <project>/<slug>"),
+            1 => (candidates[0], null),
+            _ => (null, $"milestone '{s}' is ambiguous (in projects: {string.Join(", ", candidates.Select(c => c.ProjectSlug))}); use <project>/<slug>"),
         };
     }
+
+    private static Target? Find(string root, string project, string slug) =>
+        ProjectsLayout.FindMilestone(root, project, slug) is var (p, s, path) ? new Target(p, s, path) : null;
 
     /// <summary>
     /// The doc-folder slug the item's project scope points at: walk self +

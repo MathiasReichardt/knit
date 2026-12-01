@@ -99,7 +99,7 @@ public static class ItemLinkCommentEndpoints
                 for (var i = 0; i < rows.Count; i++)
                 {
                     if (rows[i].Rel == LinkRel.KbRef &&
-                        string.Equals(rows[i].TargetPath, path, StringComparison.OrdinalIgnoreCase))
+                        string.Equals(rows[i].TargetPath, path, StringComparison.Ordinal))
                     {
                         existing = i;
                         break;
@@ -122,7 +122,7 @@ public static class ItemLinkCommentEndpoints
                 var (doc, _) = MilestoneFile.Read(target.Path, target.ProjectSlug, repo.Yaml);
                 var path = LinkPath.Relative(sourceDir, target.Path);
                 var kept = current.LinkRows.FirstOrDefault(r => r.Rel == LinkRel.Milestone
-                    && string.Equals(r.TargetPath, path, StringComparison.OrdinalIgnoreCase))?.Notes;
+                    && string.Equals(r.TargetPath, path, StringComparison.Ordinal))?.Notes;
                 var rows = current.LinkRows.Where(r => r.Rel != LinkRel.Milestone).ToList();
                 rows.Add(new LinkRow(LinkRel.Milestone, doc.Title, path, Note(body.Notes, kept)));
                 updated = current with { LinkRows = rows };
@@ -271,7 +271,7 @@ public static class ItemLinkCommentEndpoints
                 var path = LinkPath.Relative(sourceDir, resolved.Path);
                 var rows = current.LinkRows
                     .Where(r => !(r.Rel == LinkRel.KbRef
-                        && string.Equals(r.TargetPath, path, StringComparison.OrdinalIgnoreCase)))
+                        && string.Equals(r.TargetPath, path, StringComparison.Ordinal)))
                     .ToList();
                 updated = current with { LinkRows = rows };
             }

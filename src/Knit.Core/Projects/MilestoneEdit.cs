@@ -137,11 +137,12 @@ public static class MilestoneEdit
         if (string.IsNullOrEmpty(norm))
             return OperationResult<(string, string)>.Error(KnitError.BadArgument($"invalid slug '{newSlug}'"));
 
-        var oldPath = ProjectsLayout.MilestonePath(repoRoot, fromProject, oldSlug);
-        if (!File.Exists(oldPath))
-            return OperationResult<(string, string)>.Error(KnitError.NotFound($"no milestone '{fromProject}/{oldSlug}' at {oldPath}"));
+        if (ProjectsLayout.FindMilestone(repoRoot, fromProject, oldSlug) is not { Path: var oldPath })
+            return OperationResult<(string, string)>.Error(KnitError.NotFound(
+                $"no milestone '{fromProject}/{oldSlug}' at {ProjectsLayout.MilestonePath(repoRoot, fromProject, oldSlug)}"));
         if (!Directory.Exists(ProjectsLayout.ProjectDir(repoRoot, toProject)))
             return OperationResult<(string, string)>.Error(KnitError.NotFound($"no project '{toProject}' under .knit/projects/"));
+        toProject = PathIdentity.OnDisk(ProjectsLayout.ProjectsDir(repoRoot), toProject) ?? toProject;
 
         var newPath = ProjectsLayout.MilestonePath(repoRoot, toProject, norm);
         if (string.Equals(Path.GetFullPath(oldPath), Path.GetFullPath(newPath), StringComparison.OrdinalIgnoreCase))

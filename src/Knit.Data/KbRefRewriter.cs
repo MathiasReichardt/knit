@@ -36,7 +36,7 @@ public sealed class KbRefRewriter : ItemRefRewriter, ItemRefRemover
                 if (row.Rel == LinkRel.KbRef)
                 {
                     var abs = Path.GetFullPath(Path.Combine(sourceDir, row.TargetPath)).Replace('\\', '/');
-                    if (string.Equals(abs, oldNorm, StringComparison.OrdinalIgnoreCase))
+                    if (string.Equals(abs, oldNorm, StringComparison.Ordinal))
                     {
                         var newRel = LinkPath.Relative(sourceDir, newAbsolutePath);
                         rewritten.Add(row with
@@ -68,7 +68,7 @@ public sealed class KbRefRewriter : ItemRefRewriter, ItemRefRemover
     {
         var targets = oldTargetPaths
             .Select(p => Path.GetFullPath(p).Replace('\\', '/'))
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            .ToHashSet(StringComparer.Ordinal);
         if (targets.Count == 0) return [];
 
         var changed = new List<string>();
