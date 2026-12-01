@@ -77,6 +77,25 @@ public class KnitRootCliTests
     }
 
     [Fact]
+    public void The_checkout_itself_by_another_spelling_is_refused()
+    {
+        using var root = Fixture();
+        var checkout = Repo(root, "checkout");
+        var link = Path.Combine(root.Path, "via-link");
+        try { Directory.CreateSymbolicLink(link, checkout); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return; }
+        var otherCase = Path.Combine(root.Path, "CHECKOUT");
+
+        var viaLink = RunIn(root, checkout, "root", link);
+        var viaCase = Directory.Exists(otherCase) ? RunIn(root, checkout, "root", otherCase) : viaLink;
+
+        Assert.NotEqual(0, viaLink.ExitCode);
+        Assert.Contains("that is this checkout", viaLink.Stderr);
+        Assert.NotEqual(0, viaCase.ExitCode);
+        Assert.Null(KnitRootIn(checkout));
+    }
+
+    [Fact]
     public void Pointing_at_a_repo_that_redirects_writes_the_end_of_the_chain()
     {
         using var root = Fixture();

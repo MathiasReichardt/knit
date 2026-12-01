@@ -22,7 +22,9 @@ public static class DocAssets
     {
         var oldDir = Path.GetDirectoryName(Path.GetFullPath(oldDoc))!;
         var newDir = Path.GetDirectoryName(Path.GetFullPath(newDoc))!;
-        if (string.Equals(oldDir, newDir, StringComparison.OrdinalIgnoreCase) || !File.Exists(newDoc)) return [];
+        // Ordinal: Foo/ and foo/ are two folders on Linux. Where they are one, both
+        // paths below exist and nothing moves.
+        if (string.Equals(oldDir, newDir, StringComparison.Ordinal) || !File.Exists(newDoc)) return [];
 
         var moves = new List<(string, string)>();
         foreach (var name in SiblingTargets(AtomicFile.ReadAllText(newDoc)))
@@ -45,5 +47,5 @@ public static class DocAssets
             .Select(t => t.StartsWith("./", StringComparison.Ordinal) ? t[2..] : t)
             .Where(t => t.Length > 0 && !t.Contains('/') && !t.Contains('\\') && !t.Contains(':')
                         && !t.EndsWith(".md", StringComparison.OrdinalIgnoreCase))
-            .Distinct(StringComparer.OrdinalIgnoreCase);
+            .Distinct(StringComparer.Ordinal);
 }

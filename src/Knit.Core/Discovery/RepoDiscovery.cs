@@ -251,7 +251,8 @@ public static class RepoDiscovery
     public static string ResolveKnitRootPath(string checkout, string value) =>
         Path.TrimEndingDirectorySeparator(Path.GetFullPath(value, checkout));
 
-    public static bool SamePath(string a, string b) => PathsEqual(Path.GetFullPath(a), Path.GetFullPath(b));
+    /// <summary>One place on disk, however it is spelled — see <see cref="Paths.PathIdentity"/>.</summary>
+    public static bool SamePath(string a, string b) => Paths.PathIdentity.Same(a, b);
 
     private static bool PathsEqual(string a, string b) =>
         string.Equals(

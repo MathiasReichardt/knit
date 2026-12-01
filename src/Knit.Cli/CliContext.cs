@@ -251,9 +251,5 @@ internal static class RootNotice
             $"[dim]— {share}, 'knit root --local' to keep this one (either silences this note)[/]");
     }
 
-    private static bool Same(string a, string? b) =>
-        b is not null && string.Equals(
-            Path.TrimEndingDirectorySeparator(Path.GetFullPath(a)),
-            Path.TrimEndingDirectorySeparator(Path.GetFullPath(b)),
-            OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
+    private static bool Same(string a, string? b) => b is not null && RepoDiscovery.SamePath(a, b);
 }

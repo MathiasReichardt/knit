@@ -1,0 +1,69 @@
+using Knit.Core.Paths;
+
+namespace Knit.Core.Tests;
+
+public class PathIdentityTests : IDisposable
+{
+    private readonly string _dir = Directory.CreateDirectory(
+        Path.Combine(Path.GetTempPath(), "knit-pid-" + Guid.NewGuid().ToString("N"))).FullName;
+
+    public void Dispose()
+    {
+        try { Directory.Delete(_dir, recursive: true); } catch { /* best-effort cleanup */ }
+    }
+
+    [Fact]
+    public void A_symlink_and_its_target_are_the_same_place()
+    {
+        var real = Directory.CreateDirectory(Path.Combine(_dir, "real")).FullName;
+        var link = Path.Combine(_dir, "link");
+        if (!TryCreateDirSymlink(link, real)) return;
+
+        Assert.True(PathIdentity.Same(link, real));
+        Assert.True(PathIdentity.Same(Path.Combine(link, "missing"), Path.Combine(real, "missing")));
+        // The temp dir itself may sit under a link (macOS /var → /private/var).
+        Assert.Equal(PathIdentity.Canonical(real), PathIdentity.Canonical(link));
+    }
+
+    [Fact]
+    public void A_symlinked_parent_is_followed()
+    {
+        var real = Directory.CreateDirectory(Path.Combine(_dir, "real", "repo")).FullName;
+        var link = Path.Combine(_dir, "src");
+        if (!TryCreateDirSymlink(link, Path.Combine(_dir, "real"))) return;
+
+        Assert.True(PathIdentity.Same(Path.Combine(link, "repo"), real));
+    }
+
+    [Fact]
+    public void Case_decides_by_what_the_volume_holds()
+    {
+        var upper = Directory.CreateDirectory(Path.Combine(_dir, "Repo")).FullName;
+        var lower = Path.Combine(_dir, "repo");
+
+        if (Directory.Exists(lower))
+        {
+            Assert.True(PathIdentity.Same(lower, upper));
+            Assert.Equal(PathIdentity.Canonical(upper), PathIdentity.Canonical(lower));
+            Assert.EndsWith("Repo", PathIdentity.Canonical(lower).Path, StringComparison.Ordinal);
+        }
+        else
+        {
+            Directory.CreateDirectory(lower);
+            Assert.False(PathIdentity.Same(lower, upper));
+        }
+    }
+
+    [Fact]
+    public void Distinct_places_differ() =>
+        Assert.False(PathIdentity.Same(
+            Directory.CreateDirectory(Path.Combine(_dir, "a")).FullName,
+            Directory.CreateDirectory(Path.Combine(_dir, "b")).FullName));
+
+    private static bool TryCreateDirSymlink(string link, string target)
+    {
+        try { Directory.CreateSymbolicLink(link, target); return true; }
+        catch (IOException) { return false; }
+        catch (UnauthorizedAccessException) { return false; }
+    }
+}
