@@ -18,10 +18,23 @@ public static class Program
         }
 
         ConfigureAnsi(args);
+        if (SudoNote(OperatingSystem.IsWindows(), Environment.IsPrivilegedProcess,
+                Environment.GetEnvironmentVariable("SUDO_USER") ?? Environment.GetEnvironmentVariable("DOAS_USER")) is { } note)
+            Out.Stderr().MarkupLine($"[yellow]note:[/] {Markup.Escape(note)}");
 
         try { return Run(args); }
         catch (Exception ex) { return ReportInternal(ex, args); }
     }
+
+    /// <summary>
+    /// A rewrite is a new file, owned by whoever wrote it, and only root could
+    /// hand it back: under sudo every file knit writes becomes root's. A root
+    /// container has no sudo user and gets no note.
+    /// </summary>
+    internal static string? SudoNote(bool windows, bool privileged, string? invokingUser) =>
+        windows || !privileged || string.IsNullOrEmpty(invokingUser)
+            ? null
+            : $"running as root via sudo: files knit writes become owned by root, and {invokingUser} may lose write access. Run knit as {invokingUser}.";
 
     private static int Run(string[] args)
     {

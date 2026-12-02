@@ -31,25 +31,24 @@ public static class UserPaths
     /// <c>XDG_CONFIG_HOME</c> and never the disposable cache locations a later
     /// phase will add beside it here.
     /// </summary>
-    public static string ConfigDir
+    public static string ConfigDir => ConfigDirFor(Environment.GetEnvironmentVariable(ConfigHomeVariable));
+
+    /// <summary><see cref="ConfigDir"/> for a given <see cref="ConfigHomeVariable"/> value, without touching the process environment.</summary>
+    public static string ConfigDirFor(string? overridden)
     {
-        get
-        {
-            var overridden = Environment.GetEnvironmentVariable(ConfigHomeVariable);
-            if (!string.IsNullOrWhiteSpace(overridden)) return overridden;
+        if (!string.IsNullOrWhiteSpace(overridden)) return overridden;
 
-            if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
-                return Path.Combine(Special(Environment.SpecialFolder.ApplicationData), "knit");
-            if (RuntimeInformation.IsOSPlatform(OSPlatform.OSX))
-                return Path.Combine(Home(), "Library", "Application Support", "knit");
+        if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
+            return Path.Combine(Special(Environment.SpecialFolder.ApplicationData), "knit");
+        if (RuntimeInformation.IsOSPlatform(OSPlatform.OSX))
+            return Path.Combine(Home(), "Library", "Application Support", "knit");
 
-            // The XDG spec: a relative value is invalid and ignored — honoured,
-            // it would put the user config under whatever folder knit runs in.
-            var xdg = Environment.GetEnvironmentVariable("XDG_CONFIG_HOME");
-            return string.IsNullOrWhiteSpace(xdg) || !Path.IsPathRooted(xdg)
-                ? Path.Combine(Home(), ".config", "knit")
-                : Path.Combine(xdg, "knit");
-        }
+        // The XDG spec: a relative value is invalid and ignored — honoured,
+        // it would put the user config under whatever folder knit runs in.
+        var xdg = Environment.GetEnvironmentVariable("XDG_CONFIG_HOME");
+        return string.IsNullOrWhiteSpace(xdg) || !Path.IsPathRooted(xdg)
+            ? Path.Combine(Home(), ".config", "knit")
+            : Path.Combine(xdg, "knit");
     }
 
     /// <summary>No usable home directory, so the user config has nowhere to live.</summary>

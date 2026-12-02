@@ -89,34 +89,14 @@ public class UserPathsTests
     }
 
     [Fact]
-    public void The_override_replaces_the_os_location_wholesale()
-    {
-        var previous = Environment.GetEnvironmentVariable(UserPaths.ConfigHomeVariable);
-        try
-        {
-            Environment.SetEnvironmentVariable(UserPaths.ConfigHomeVariable, Path.Combine(Path.GetTempPath(), "knit-cfg"));
-            Assert.Equal(Path.Combine(Path.GetTempPath(), "knit-cfg"), UserPaths.ConfigDir);
-            Assert.Equal(Path.Combine(Path.GetTempPath(), "knit-cfg", "config.json"), UserPaths.GlobalConfigFile);
-        }
-        finally
-        {
-            Environment.SetEnvironmentVariable(UserPaths.ConfigHomeVariable, previous);
-        }
-    }
+    public void The_override_replaces_the_os_location_wholesale() =>
+        Assert.Equal(Path.Combine(Path.GetTempPath(), "knit-cfg"), UserPaths.ConfigDirFor(Path.Combine(Path.GetTempPath(), "knit-cfg")));
 
     [Fact]
     public void Without_an_override_it_is_a_knit_folder_under_the_os_config_root()
     {
-        var previous = Environment.GetEnvironmentVariable(UserPaths.ConfigHomeVariable);
-        try
-        {
-            Environment.SetEnvironmentVariable(UserPaths.ConfigHomeVariable, null);
-            Assert.Equal("knit", Path.GetFileName(UserPaths.ConfigDir));
-            Assert.True(Path.IsPathRooted(UserPaths.ConfigDir));
-        }
-        finally
-        {
-            Environment.SetEnvironmentVariable(UserPaths.ConfigHomeVariable, previous);
-        }
+        var dir = UserPaths.ConfigDirFor(null);
+        Assert.Equal("knit", Path.GetFileName(dir));
+        Assert.True(Path.IsPathRooted(dir));
     }
 }

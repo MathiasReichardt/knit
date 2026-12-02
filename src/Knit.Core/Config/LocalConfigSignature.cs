@@ -142,9 +142,8 @@ public static class LocalConfigSignature
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         try
         {
-            AtomicFile.CreateText(path, Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)) + "\n");
-            if (!OperatingSystem.IsWindows())
-                File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+            AtomicFile.CreateText(path, Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)) + "\n",
+                UnixFileMode.UserRead | UnixFileMode.UserWrite);
         }
         catch (WriteRefusedException)
         {

@@ -96,8 +96,11 @@ public static class AtomicFile
     /// </summary>
     /// <exception cref="WriteRefusedException">Something already exists at the path, or the write failed.</exception>
     /// <exception cref="SymlinkRefusedException">The path runs through a link under <c>.knit/</c>.</exception>
-    public static void CreateText(string path, string content) =>
-        Write(path, Utf8NoBom.GetBytes(content), overwrite: false);
+    /// <param name="path">The file to create.</param>
+    /// <param name="content">Written as UTF-8 without a BOM.</param>
+    /// <param name="unixMode">The new file's mode on Unix, set before any content lands; null = the umask default.</param>
+    public static void CreateText(string path, string content, UnixFileMode? unixMode = null) =>
+        Write(path, Utf8NoBom.GetBytes(content), overwrite: false, unixMode);
 
     /// <exception cref="WriteRefusedException">
     /// The target could not be replaced after the retries; the message names
@@ -106,21 +109,30 @@ public static class AtomicFile
     /// <exception cref="SymlinkRefusedException">The path runs through a link under <c>.knit/</c>.</exception>
     public static void WriteAllBytes(string path, byte[] content) => Write(path, content, overwrite: true);
 
-    private static void Write(string path, byte[] content, bool overwrite)
+    private static void Write(string path, byte[] content, bool overwrite, UnixFileMode? unixMode = null)
     {
         SymlinkRefusedException.ThrowIfAny(path);
-        var dir = Path.GetDirectoryName(Path.GetFullPath(path))!;
+        // A link outside .knit (a dotfiles-managed user config) stays a link: the rename lands on its target.
+        var target = overwrite ? ThroughLink(path) : path;
+        if (target != path) SymlinkRefusedException.ThrowIfAny(target);
+        var dir = Path.GetDirectoryName(Path.GetFullPath(target))!;
         var temp = Path.Combine(dir, $"{TempPrefix}{Guid.NewGuid():N}{TempSuffix}");
+        // The temp is a new file: without this a 0600 or group-writable file comes back as the umask default.
+        var mode = overwrite ? ModeOf(target) : unixMode;
         try
         {
-            using (var stream = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            var options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write, Share = FileShare.None };
+            if (mode is not null && !OperatingSystem.IsWindows())
+                options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+            using (var stream = new FileStream(temp, options))
             {
                 stream.Write(content);
                 // On disk before the rename: a crash must leave the old file, not an empty one.
                 stream.Flush(flushToDisk: true);
             }
-            if (overwrite) Replace(temp, path);
-            else MoveToNew(temp, path);
+            if (mode is { } m && !OperatingSystem.IsWindows()) File.SetUnixFileMode(temp, m);
+            if (overwrite) Replace(temp, target);
+            else MoveToNew(temp, target);
         }
         catch (WriteRefusedException)
         {
@@ -133,6 +145,25 @@ public static class AtomicFile
             var reason = IsLocked(ex) ? FileLockedException.Reason : ex.Message;
             throw new WriteRefusedException($"could not write {path}: {reason} — nothing written", ex);
         }
+    }
+
+    private static string ThroughLink(string path)
+    {
+        try
+        {
+            return File.ResolveLinkTarget(path, returnFinalTarget: true)?.FullName ?? path;
+        }
+        catch (IOException)
+        {
+            return path;
+        }
+    }
+
+    private static UnixFileMode? ModeOf(string path)
+    {
+        if (OperatingSystem.IsWindows()) return null;
+        try { return File.Exists(path) ? File.GetUnixFileMode(path) : null; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
     }
 
     private static void Replace(string temp, string path)
