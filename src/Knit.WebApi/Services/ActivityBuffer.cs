@@ -49,10 +49,12 @@ public sealed class ActivityBuffer : BackgroundService
 
     public IDisposable Subscribe(out ChannelReader<ActivityEntryDto> reader)
     {
-        var channel = Channel.CreateUnbounded<ActivityEntryDto>(new UnboundedChannelOptions
+        // Bounded so a stalled client can't grow memory; it misses the oldest rows, a feed can afford that.
+        var channel = Channel.CreateBounded<ActivityEntryDto>(new BoundedChannelOptions(1024)
         {
             SingleReader = true,
             SingleWriter = false,
+            FullMode = BoundedChannelFullMode.DropOldest,
         });
         var id = Guid.NewGuid();
         _subscribers[id] = channel;

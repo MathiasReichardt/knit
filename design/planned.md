@@ -11,6 +11,29 @@ the update check adds the manifest they read to its release job.
 
 ---
 
+## Full title on hover where it is cut off
+
+On a narrow screen a title is cut off in a details header or a tree row
+(`truncate`), and nothing shows the rest.
+
+- **Scope:** the details headers of items, KB docs, designs and projects, and
+  the tree rows of their panes.
+- **A tooltip with the full title** on each, as a simple fallback.
+- **A header that already has a tooltip:** keep it, put the full title in front
+  of it on its own line. The item header's "Edit title" comes from
+  `InlineValue`'s `title` (`nameFromContent`), via `EditableHeading`.
+- **The tooltip must not be cut off itself**, or the narrow screen hides it as
+  well: it wraps and fits in the viewport. Check whether a native `title` does
+  this in all supported browsers; if not, use the SPA's own tooltip/popover.
+- **Investigate first:** which header / row component each view uses, so one
+  tooltip serves all.
+- **Acceptance:** at a narrow width, in each of the four views, hovering a
+  cut-off title in the details header and in a tree row shows the whole title,
+  wrapped and fully visible; a header with an existing tooltip still shows that
+  text below the title.
+
+---
+
 ## Jump to top of a rendered doc
 
 A long rendered doc (item, KB, design, project doc) has an outline for jumping

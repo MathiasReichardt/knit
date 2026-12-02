@@ -34,7 +34,9 @@ public sealed class FileWatcher : IHostedService, IDisposable
     private readonly Dictionary<(string Kind, string Id), string> _pending = new();
     private System.Threading.Timer? _flush;
     private static readonly TimeSpan BurstWindow = TimeSpan.FromMilliseconds(200);
-    private readonly ConcurrentDictionary<Guid, Channel<EventDto>> _subscribers = new();
+    private static readonly TimeSpan MaxLatency = TimeSpan.FromSeconds(1);
+    private long _burstStart;
+    private readonly ConcurrentDictionary<Guid, Subscriber> _subscribers = new();
 
     public static readonly EventDto Resync = new("resync", "all", "resync");
 
@@ -170,14 +172,10 @@ public sealed class FileWatcher : IHostedService, IDisposable
 
     public IDisposable Subscribe(out ChannelReader<EventDto> reader)
     {
-        var channel = Channel.CreateUnbounded<EventDto>(new UnboundedChannelOptions
-        {
-            SingleReader = true,
-            SingleWriter = false,
-        });
+        var subscriber = new Subscriber();
         var id = Guid.NewGuid();
-        _subscribers[id] = channel;
-        reader = channel.Reader;
+        _subscribers[id] = subscriber;
+        reader = subscriber;
         return new Subscription(this, id);
     }
 
@@ -185,9 +183,44 @@ public sealed class FileWatcher : IHostedService, IDisposable
     {
         public void Dispose()
         {
-            if (owner._subscribers.TryRemove(id, out var ch))
-                ch.Writer.TryComplete();
+            if (owner._subscribers.TryRemove(id, out var sub))
+                sub.Complete();
         }
+    }
+
+    /// <summary>
+    /// One reader's queue. Bounded, so a stalled client can't grow memory:
+    /// past the cap events are dropped, and once the reader has drained what
+    /// was queued it gets one <see cref="Resync"/> covering them.
+    /// </summary>
+    private sealed class Subscriber : ChannelReader<EventDto>
+    {
+        private const int Capacity = 1024;
+        private readonly Channel<EventDto> _queue = Channel.CreateBounded<EventDto>(new BoundedChannelOptions(Capacity)
+        {
+            SingleReader = true,
+            SingleWriter = false,
+            FullMode = BoundedChannelFullMode.Wait,
+        });
+        private int _overflowed;
+
+        public void Send(EventDto evt)
+        {
+            if (!_queue.Writer.TryWrite(evt)) Volatile.Write(ref _overflowed, 1);
+        }
+
+        public void Complete() => _queue.Writer.TryComplete();
+
+        public override bool TryRead(out EventDto item)
+        {
+            if (_queue.Reader.TryRead(out item!)) return true;
+            if (Interlocked.Exchange(ref _overflowed, 0) == 0) return false;
+            item = Resync;
+            return true;
+        }
+
+        public override ValueTask<bool> WaitToReadAsync(CancellationToken ct = default) =>
+            Volatile.Read(ref _overflowed) == 1 ? ValueTask.FromResult(true) : _queue.Reader.WaitToReadAsync(ct);
     }
 
     /// <summary>
@@ -202,7 +235,7 @@ public sealed class FileWatcher : IHostedService, IDisposable
         _cache?.Drop();
         lock (_gate) _pending.Clear();
         foreach (var sub in _subscribers.Values)
-            sub.Writer.TryWrite(Resync);
+            sub.Send(Resync);
     }
 
     private void OnFsEvent(string op, string fullPath)
@@ -215,6 +248,8 @@ public sealed class FileWatcher : IHostedService, IDisposable
         var key = (kind, id);
         lock (_gate)
         {
+            var now = Environment.TickCount64;
+            if (_pending.Count == 0) _burstStart = now;
             // Last-op-wins inside the burst window. created > changed; deleted overrides everything.
             if (_pending.TryGetValue(key, out var existing))
             {
@@ -224,22 +259,53 @@ public sealed class FileWatcher : IHostedService, IDisposable
             }
             else _pending[key] = op;
 
-            _flush ??= new System.Threading.Timer(_ => Flush(), null, BurstWindow, Timeout.InfiniteTimeSpan);
-            _flush.Change(BurstWindow, Timeout.InfiniteTimeSpan);
+            // Each event restarts the window, but a constant stream (a sync client, an agent) must not
+            // hold the flush back forever: it fires at the latest MaxLatency after the burst began.
+            var due = TimeSpan.FromMilliseconds(Math.Clamp(_burstStart + (long)MaxLatency.TotalMilliseconds - now,
+                0, (long)BurstWindow.TotalMilliseconds));
+            _flush ??= new System.Threading.Timer(_ => Flush(), null, due, Timeout.InfiniteTimeSpan);
+            _flush.Change(due, Timeout.InfiniteTimeSpan);
         }
     }
 
     private void Flush()
     {
-        List<EventDto> events;
+        List<KeyValuePair<(string Kind, string Id), string>> pending;
         lock (_gate)
         {
-            events = _pending.Select(kv => new EventDto(kv.Key.Kind, kv.Key.Id, kv.Value)).ToList();
+            pending = _pending.ToList();
             _pending.Clear();
         }
+        // An editor's save-via-rename (vim, JetBrains) deletes the file and puts a new one in its
+        // place; "deleted" wins inside the burst, so ask the disk whether it is still there.
+        var events = pending.Select(kv => new EventDto(kv.Key.Kind, kv.Key.Id,
+            kv.Value == "deleted" && StillThere(kv.Key.Kind, kv.Key.Id) ? "changed" : kv.Value)).ToList();
         foreach (var evt in events)
             foreach (var sub in _subscribers.Values)
-                sub.Writer.TryWrite(evt);
+                sub.Send(evt);
+    }
+
+    private bool StillThere(string kind, string id)
+    {
+        var knitDir = RepoDiscovery.KnitDir(_root);
+        try
+        {
+            if (kind == "item") return ItemLayout.FindFile(RepoDiscovery.ItemsDir(_root), id) is not null;
+            var dir = kind switch
+            {
+                "kb" => "kb",
+                "design" => "designs",
+                "projects" => Knit.Core.Projects.ProjectsLayout.ProjectsDirName,
+                _ => null,
+            };
+            if (dir is null) return false;
+            var path = Path.Combine(knitDir, dir, id);
+            return File.Exists(path + ".md") || Directory.Exists(path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or AmbiguousRefException)
+        {
+            return false;
+        }
     }
 
     /// <summary>

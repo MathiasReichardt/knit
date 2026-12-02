@@ -131,16 +131,9 @@ public static class DesignEndpoints
 
         app.MapPost("/api/designs/{slug}/archive", async (string slug, HttpRequest req, CancellationToken ct) =>
         {
-            DesignArchiveRequestDto? body = null;
-            if (req.ContentLength is > 0)
-            {
-                try
-                {
-                    body = await JsonSerializer.DeserializeAsync(
-                        req.Body, ApiJsonContext.Default.DesignArchiveRequestDto, ct);
-                }
-                catch (JsonException ex) { return Problem(400, "invalid_json", ex.Message); }
-            }
+            OptionalBody<DesignArchiveRequestDto> read = await OptionalJsonBody.ReadAsync(req, ApiJsonContext.Default.DesignArchiveRequestDto, ct);
+            if (read.Problem is { } problem) return problem;
+            var body = read.Body;
             var cycle = string.IsNullOrWhiteSpace(body?.Cycle) ? slug : body!.Cycle!;
             var oldPath = DesignsLayout.DesignDocPath(options.RootPath, slug);
             var repo = new RepoServices(options);

@@ -85,6 +85,27 @@ public class SkillInstallBundleTests
         Assert.False(File.Exists(stale));
     }
 
+    [Fact]
+    public void Update_keeps_a_reference_whose_name_differs_only_in_case_unless_it_is_a_twin()
+    {
+        using var root = new TempKnitRoot();
+        Assert.Equal(0, root.Run("init", "--handle", "a", "--display", "A", "--non-interactive").ExitCode);
+        Assert.Equal(0, root.Run("skill", "install", "--target", "project", "--non-interactive").ExitCode);
+        var refs = Path.Combine(root.Path, ".claude", "skills", "knit-cli", "references");
+        var shipped = Directory.GetFiles(refs, "*.md").First();
+        var upper = Path.GetFileName(shipped).ToUpperInvariant();
+        File.Move(shipped, Path.Combine(refs, upper));
+        // Case-insensitive volume: one file, renamed. Linux: the shipped name is gone, the twin is its own file.
+        var twin = !File.Exists(shipped);
+
+        Assert.Equal(0, root.Run("skill", "update", "--non-interactive").ExitCode);
+
+        var names = Directory.GetFiles(refs, "*.md").Select(Path.GetFileName).ToList();
+        Assert.True(File.Exists(shipped));
+        if (twin) Assert.DoesNotContain(upper, names);
+        else Assert.Single(names, n => string.Equals(n, upper, StringComparison.OrdinalIgnoreCase));
+    }
+
     private static IEnumerable<string> RelativeMdLinks(string markdown)
     {
         var prose = Regex.Replace(markdown, "```.*?```", "", RegexOptions.Singleline);

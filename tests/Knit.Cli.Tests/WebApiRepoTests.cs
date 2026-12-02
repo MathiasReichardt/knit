@@ -171,6 +171,64 @@ public class WebApiRepoTests : IDisposable
     }
 
     [Fact]
+    public async Task A_stalled_reader_holds_at_most_the_cap_then_one_resync()
+    {
+        using var watcher = new FileWatcher(new WebApiOptions { RootPath = _root }, NullLogger<FileWatcher>.Instance);
+        await watcher.StartAsync(CancellationToken.None);
+        using var sub = watcher.Subscribe(out var reader);
+
+        for (var i = 0; i < 5000; i++) watcher.OnWatcherError(new InternalBufferOverflowException());
+
+        var read = 0;
+        while (reader.TryRead(out _)) read++;
+        Assert.Equal(1024 + 1, read);
+    }
+
+    [Fact]
+    public async Task An_editor_save_via_rename_is_a_change_not_a_delete()
+    {
+        var item = Path.Combine(_root, ".knit", "items", "abcd2345-thing.md");
+        File.WriteAllText(item, "v1");
+        using var watcher = new FileWatcher(new WebApiOptions { RootPath = _root }, NullLogger<FileWatcher>.Instance);
+        await watcher.StartAsync(CancellationToken.None);
+        using var sub = watcher.Subscribe(out var reader);
+
+        // How JetBrains IDEs save: write a temp, move the original aside, move the temp in, drop the original.
+        File.WriteAllText(item + "___jb_tmp___", "v2");
+        File.Move(item, item + "___jb_old___");
+        File.Move(item + "___jb_tmp___", item);
+        File.Delete(item + "___jb_old___");
+
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        Assert.Equal(new EventDto("item", "abcd2345", "changed"), await reader.ReadAsync(timeout.Token));
+    }
+
+    [Fact]
+    public async Task Constant_churn_still_flushes()
+    {
+        var file = Path.Combine(_root, ".knit", "items", "abcd2345-thing.md");
+        using var watcher = new FileWatcher(new WebApiOptions { RootPath = _root }, NullLogger<FileWatcher>.Instance);
+        await watcher.StartAsync(CancellationToken.None);
+        using var sub = watcher.Subscribe(out var reader);
+
+        // Writes every 50 ms keep restarting the 200 ms window; without a cap nothing flushes until they stop.
+        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(6));
+        var churn = Task.Run(async () =>
+        {
+            for (var i = 0; !stop.IsCancellationRequested; i++)
+            {
+                File.WriteAllText(file, $"v{i}");
+                await Task.Delay(50);
+            }
+        });
+
+        await reader.WaitToReadAsync(stop.Token);
+        Assert.False(stop.IsCancellationRequested);
+        await stop.CancelAsync();
+        await churn;
+    }
+
+    [Fact]
     public async Task Outside_git_there_is_no_head() =>
         await WithApi(null, async http =>
         {

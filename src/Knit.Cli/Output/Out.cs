@@ -99,7 +99,7 @@ public static class Out
     /// </summary>
     public static string Titled(CliContext ctx, Item item) => Titled(ctx, item.Id, item.Title);
 
-    public static string Titled(CliContext ctx, string id) => Titled(ctx, id, ctx.Store.Read(id)?.Title);
+    public static string Titled(CliContext ctx, string id) => Titled(ctx, id, ctx.Store.TryRead(id)?.Title);
 
     public static string Titled(CliContext ctx, string id, string? title)
     {
@@ -112,7 +112,7 @@ public static class Out
         string.IsNullOrWhiteSpace(item.Title) ? Short(ctx, item.Id) : $"{Short(ctx, item.Id)} \"{item.Title}\"";
 
     public static string TitledPlain(CliContext ctx, string id) =>
-        ctx.Store.Read(id) is { } item ? TitledPlain(ctx, item) : Short(ctx, id);
+        ctx.Store.TryRead(id) is { } item ? TitledPlain(ctx, item) : Short(ctx, id);
 
     /// <summary>
     /// Trailing quoted title, for lines where the id can't be immediately

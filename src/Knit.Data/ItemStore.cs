@@ -127,8 +127,19 @@ public sealed class ItemStore
         if (file is null) return null;
         if (_cache is not null && Snapshot().ByPath(file) is { } cached) return cached.Item;
         try { return Load(file); }
-        // The file is there: "not found" would send the user looking for the wrong problem.
-        catch (Exception ex) when (ex is not NotUtf8FileException) { return null; }
+        // Deleted between the lookup and the read.
+        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException) { return null; }
+        catch (Exception ex) when (ex is not IOException) { throw new ItemUnreadableException(file, ex); }
+    }
+
+    /// <summary>
+    /// <see cref="Read"/>, with an unreadable item as null: for labels and
+    /// search hits, where one broken file must not fail the whole command.
+    /// </summary>
+    public Item? TryRead(string idOrPrefix)
+    {
+        try { return Read(idOrPrefix); }
+        catch (ItemUnreadableException) { return null; }
     }
 
     private Item Load(string file)

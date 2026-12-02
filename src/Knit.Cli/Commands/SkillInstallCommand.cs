@@ -5,6 +5,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Knit.Cli.Output;
 using Knit.Core;
+using Knit.Core.Paths;
 using Spectre.Console;
 
 namespace Knit.Cli.Commands;
@@ -448,13 +449,13 @@ public static class SkillInstallCommand
                     continue;
             }
 
-            var paths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var paths = new HashSet<string>(StringComparer.Ordinal);
             foreach (var (path, resource) in skill)
             {
                 var dest = Path.Combine(destRoot, path);
-                paths.Add(Path.GetFullPath(dest));
                 Directory.CreateDirectory(Path.GetDirectoryName(dest)!);
                 File.WriteAllText(dest, ReadResource(asm, resource));
+                paths.Add(PathIdentity.Canonical(dest).Path);
             }
             PruneStaleReferences(Path.Combine(destDir, ReferencesDir), paths);
 
@@ -468,12 +469,13 @@ public static class SkillInstallCommand
     }
 
     // A reference file dropped or renamed in a newer bundle would otherwise
-    // linger as an unlinked stale copy an agent could still open.
+    // linger as an unlinked stale copy an agent could still open. Compared in
+    // on-disk case: on Linux a stale Config.md beside config.md is its own file.
     private static void PruneStaleReferences(string referencesDir, HashSet<string> written)
     {
         if (!Directory.Exists(referencesDir)) return;
         foreach (var file in Directory.EnumerateFiles(referencesDir, "*.md"))
-            if (!written.Contains(Path.GetFullPath(file)))
+            if (!written.Contains(PathIdentity.Canonical(file).Path))
                 File.Delete(file);
     }
 

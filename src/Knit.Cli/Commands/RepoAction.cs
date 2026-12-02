@@ -56,7 +56,7 @@ public static class RepoAction
                 return body(ctx, parse);
             }
             catch (Exception ex) when (ex is WriteRefusedException or FileLockedException or SymlinkRefusedException
-                                           or FileTooLargeException or NotUtf8FileException)
+                                           or FileTooLargeException or NotUtf8FileException or ItemUnreadableException)
             {
                 return Out.Error(ex.Message, ErrorCode.Conflict, json);
             }

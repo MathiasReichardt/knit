@@ -141,6 +141,10 @@ public static class WebApiBuilder
             {
                 await ApiProblem.Problem(StatusCodes.Status422UnprocessableEntity, "not_utf8", ex.Message).ExecuteAsync(ctx);
             }
+            catch (ItemUnreadableException ex) when (!ctx.Response.HasStarted)
+            {
+                await ApiProblem.Problem(StatusCodes.Status422UnprocessableEntity, "item_unreadable", ex.Message).ExecuteAsync(ctx);
+            }
             catch (AmbiguousRefException ex) when (!ctx.Response.HasStarted)
             {
                 await ApiProblem.Problem(StatusCodes.Status400BadRequest, "ambiguous_ref", ex.Message).ExecuteAsync(ctx);
