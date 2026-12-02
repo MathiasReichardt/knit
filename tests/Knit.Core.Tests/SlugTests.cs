@@ -73,4 +73,28 @@ public class SlugTests
         Assert.Equal("untitled", r.Value);
         Assert.True(r.Change.HasFlag(SlugChange.Fallback));
     }
+
+    [Theory]
+    [InlineData("Con", "con-1")]
+    [InlineData("AUX", "aux-1")]
+    [InlineData("nul!", "nul-1")]
+    [InlineData("COM1", "com1-1")]
+    [InlineData("lpt9", "lpt9-1")]
+    public void Describe_suffixes_a_reserved_windows_name(string title, string expected)
+    {
+        var r = Slug.Describe(title);
+        Assert.Equal(expected, r.Value);
+        Assert.True(r.Change.HasFlag(SlugChange.Reserved));
+        Assert.Contains("reserved", r.Reason);
+    }
+
+    [Theory]
+    [InlineData("console")]
+    [InlineData("con-tent")]
+    [InlineData("com10")]
+    public void A_name_that_only_starts_like_a_device_is_kept(string title) =>
+        Assert.Equal(title, Slug.From(title));
+
+    [Fact]
+    public void A_heading_anchor_keeps_a_reserved_name() => Assert.Equal("aux", Slug.Anchor("Aux"));
 }

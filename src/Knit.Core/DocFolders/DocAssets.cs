@@ -45,7 +45,8 @@ public static class DocAssets
         LinkRe.Matches(body)
             .Select(m => Uri.UnescapeDataString(m.Groups[1].Value.Split('#')[0].Split('?')[0]))
             .Select(t => t.StartsWith("./", StringComparison.Ordinal) ? t[2..] : t)
+            // Windows drops trailing dots and spaces: "x.md." opens x.md, a sibling doc, not an asset.
             .Where(t => t.Length > 0 && !t.Contains('/') && !t.Contains('\\') && !t.Contains(':')
-                        && !t.EndsWith(".md", StringComparison.OrdinalIgnoreCase))
+                        && !t.TrimEnd('.', ' ').EndsWith(".md", StringComparison.OrdinalIgnoreCase))
             .Distinct(StringComparer.Ordinal);
 }

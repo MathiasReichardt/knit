@@ -69,7 +69,7 @@ public static partial class DocSections
                 break;
             }
             while (end > line && lines[end].Trim().Length == 0) end--;
-            var slug = Slug.From(text);
+            var slug = Slug.Anchor(text);
             var n = seen.GetValueOrDefault(slug);
             seen[slug] = n + 1;
             result.Add(new DocHeading(level, text, n == 0 ? slug : $"{slug}-{n + 1}", n > 0, line, end));

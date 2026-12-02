@@ -110,7 +110,8 @@ public class ItemCacheTests : IDisposable
         var writer = Task.Run(() =>
         {
             var n = 0;
-            while (!stop.IsCancellationRequested) Add($"Late {n++:000}");
+            // Capped: every snapshot lists the folder, so an unbounded writer makes the readers quadratic.
+            while (!stop.IsCancellationRequested && n < 40) Add($"Late {n++:000}");
         });
 
         Parallel.For(0, 200, _ =>

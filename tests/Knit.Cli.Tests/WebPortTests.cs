@@ -44,4 +44,13 @@ public class WebPortTests
         Assert.Contains($"invalid --allowed-host '{name}'", r.Stderr);
         Assert.DoesNotContain("listening", r.Stdout);
     }
+
+    [Theory]
+    [InlineData(false, null, false, true)]
+    [InlineData(false, "", false, true)]
+    [InlineData(false, "Europe/London", false, false)]
+    [InlineData(false, null, true, false)]
+    [InlineData(true, null, false, false)]
+    public void Only_a_unix_host_without_tz_or_localtime_gets_the_time_zone_hint(bool windows, string? tz, bool localtime, bool hint) =>
+        Assert.Equal(hint, Knit.Cli.Commands.WebCommand.ZoneHint(windows, tz, localtime) is not null);
 }

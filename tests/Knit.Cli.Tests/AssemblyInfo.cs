@@ -37,6 +37,9 @@ public static class TestEnvironment
         // temp paths, and a runner's are long — so assertions don't depend on
         // the width of the console the tests run in (none on CI → 80).
         Knit.Cli.Output.Out.WidthOverride = 1000;
+
+        // A test that holds the repo lock only checks the refusal; the 5 s wait for a live owner is dead time.
+        Knit.Core.IO.RepoLock.DefaultWait = TimeSpan.FromMilliseconds(300);
     }
 
     /// <summary><paramref name="path"/> with every symlinked segment resolved.</summary>

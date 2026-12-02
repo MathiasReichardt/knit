@@ -464,8 +464,8 @@ a typo in the second name leaves the first section alone.
 
 Every slug you pass — KB slugs and sub-doc leaves, idea `--slug`, source
 `id`, `kb rename` targets, every slate name — is slugified per segment:
-lowercased, diacritics folded, non-alphanumerics → `-`, capped at 40 chars.
-A stray `/`, space or punctuation is normalised, not rejected; a valid slug
+lowercased, diacritics folded, non-alphanumerics → `-`, capped at 40 chars;
+a Windows device name (`con`, `aux`, `nul`, `com1` …) gets `-1`. A stray `/`, space or punctuation is normalised, not rejected; a valid slug
 is unchanged. When that changes the id beyond lowercasing and spacing, the
 verb prints a `note: <input> → <id> (<reason>)` on **stderr** — stdout still
 carries only the id, so `$(knit ...)` keeps working. Under `--json` the same

@@ -111,6 +111,8 @@ public static class WebCommand
         var app = WebApiBuilder.Build([], options);
         AnsiConsole.MarkupLine($"[green]knit web[/] listening on [cyan]{bind.ListenUrl(chosen)}[/]");
         if (!bind.IsLoopback) WarnNonLoopback(bind, chosen);
+        if (ZoneHint(OperatingSystem.IsWindows(), Environment.GetEnvironmentVariable("TZ"), File.Exists("/etc/localtime")) is { } hint)
+            Out.Stderr().MarkupLine($"[yellow]note:[/] {Markup.Escape(hint)}");
 
         app.Run();
         return 0;
@@ -129,6 +131,15 @@ public static class WebCommand
             $"[yellow]warning:[/] bound to {reach} on port {port}. The API is unauthenticated and has " +
             "mutators — anyone who can reach this port can edit the repo. Use 127.0.0.1 unless you mean to share it.");
     }
+
+    /// <summary>
+    /// A container without TZ or /etc/localtime runs on UTC: "today", due and
+    /// overdue are then a day off for anyone far from UTC.
+    /// </summary>
+    internal static string? ZoneHint(bool windows, string? tz, bool localtimeExists) =>
+        windows || !string.IsNullOrEmpty(tz) || localtimeExists
+            ? null
+            : "no time zone set (TZ, /etc/localtime): dates use UTC, so due / overdue may be a day off. Set TZ, e.g. TZ=Europe/London.";
 
     private static int GetFreePort(IPAddress on)
     {

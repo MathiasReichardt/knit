@@ -16,6 +16,8 @@ public enum SlugChange
     Truncated = 4,
     /// <summary>Nothing usable was left; the slug is "untitled".</summary>
     Fallback = 8,
+    /// <summary>A Windows device name (con, aux, …) got a suffix (con → con-1).</summary>
+    Reserved = 16,
 }
 
 /// <summary>A slug plus the reason it differs from its input.</summary>
@@ -34,6 +36,7 @@ public readonly record struct SlugResult(string Value, SlugChange Change)
             if (Change.HasFlag(SlugChange.Stripped)) parts.Add("stripped punctuation");
             if (Change.HasFlag(SlugChange.Truncated)) parts.Add($"truncated to {Slug.MaxLen} chars");
             if (Change.HasFlag(SlugChange.Fallback)) parts.Add("nothing usable left");
+            if (Change.HasFlag(SlugChange.Reserved)) parts.Add("suffixed a reserved Windows name");
             return string.Join(", ", parts);
         }
     }
@@ -70,6 +73,17 @@ public static class Slug
 
     public static string From(string title) => Describe(title).Value;
 
+    /// <summary>A heading anchor: no reserved-name suffix, it never names a file.</summary>
+    public static string Anchor(string text) => Normalize(text).Value;
+
+    // Win 10 and git's core.protectNTFS refuse con.md / aux/ on checkout, so a slug never is one.
+    private static readonly HashSet<string> Reserved =
+    [
+        "con", "prn", "aux", "nul",
+        "com0", "com1", "com2", "com3", "com4", "com5", "com6", "com7", "com8", "com9",
+        "lpt0", "lpt1", "lpt2", "lpt3", "lpt4", "lpt5", "lpt6", "lpt7", "lpt8", "lpt9",
+    ];
+
     /// <summary>
     /// Slugify, and say what had to be changed beyond lowercasing and
     /// turning spaces into dashes. Callers that mint an <em>addressable</em>
@@ -77,6 +91,12 @@ public static class Slug
     /// guessing why the id it asked for isn't the id it got.
     /// </summary>
     public static SlugResult Describe(string title)
+    {
+        var r = Normalize(title);
+        return Reserved.Contains(r.Value) ? new SlugResult(r.Value + "-1", r.Change | SlugChange.Reserved) : r;
+    }
+
+    private static SlugResult Normalize(string title)
     {
         if (string.IsNullOrWhiteSpace(title)) return new SlugResult("untitled", SlugChange.Fallback);
 

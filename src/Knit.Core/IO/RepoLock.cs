@@ -22,7 +22,8 @@ public sealed class RepoLock : IDisposable
 {
     public const string FileName = ".lock";
     public static readonly TimeSpan StaleAfter = TimeSpan.FromMinutes(2);
-    private static readonly TimeSpan DefaultWait = TimeSpan.FromSeconds(5);
+    /// <summary>How long a live owner is waited for when the caller names no wait. Tests shorten it.</summary>
+    public static TimeSpan DefaultWait { get; set; } = TimeSpan.FromSeconds(5);
 
     private readonly string _path;
     private readonly string _token;

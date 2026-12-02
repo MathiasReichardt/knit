@@ -11,6 +11,13 @@ public class DocAssetsTests
         Assert.Equal(["diagram.svg", "spec.pdf"], DocAssets.SiblingTargets(body));
     }
 
+    [Theory]
+    [InlineData("[d](entry.md.)")]
+    [InlineData("[d](entry.md%20)")]
+    [InlineData("[d](entry.MD.%20.)")]
+    public void A_doc_link_with_trailing_dots_or_spaces_is_not_an_asset(string body) =>
+        Assert.Empty(DocAssets.SiblingTargets(body));
+
     [Fact]
     public void A_move_between_folders_that_differ_only_in_case_carries_the_assets_on_linux()
     {

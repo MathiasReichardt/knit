@@ -122,6 +122,7 @@ public sealed class FileWatcher : IHostedService, IDisposable
         _userFsw.Changed += onChange;
         _userFsw.Deleted += onChange;
         _userFsw.Renamed += (_, e) => OnUserEvent(e.FullPath);
+        _userFsw.Error += (_, e) => OnWatcherError(e.GetException());
         TryEnable(ref _userFsw, dir);
     }
 
@@ -144,6 +145,7 @@ public sealed class FileWatcher : IHostedService, IDisposable
         _headFsw.Created += onChange;
         _headFsw.Changed += onChange;
         _headFsw.Renamed += (_, e) => OnHeadEvent(e.FullPath);
+        _headFsw.Error += (_, e) => OnWatcherError(e.GetException());
         TryEnable(ref _headFsw, _gitDir);
     }
 
