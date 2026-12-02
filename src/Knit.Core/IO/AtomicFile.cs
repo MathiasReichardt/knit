@@ -186,11 +186,15 @@ public static class AtomicFile
         }
     }
 
-    // File.Move without overwrite fails when the target exists (MoveFileEx
-    // without REPLACE_EXISTING on Windows, link + unlink on Unix), so the
-    // existence test and the create are one step.
+    // The existence test and the create are one step: MoveFileEx without
+    // REPLACE_EXISTING on Windows, a no-replace rename on Unix.
     private static void MoveToNew(string temp, string path)
     {
+        switch (NoReplaceRename.TryMove(temp, path))
+        {
+            case NoReplaceRename.Outcome.Moved: return;
+            case NoReplaceRename.Outcome.Exists: throw Exists(path, null);
+        }
         for (var attempt = 0; ; attempt++)
         {
             try
@@ -200,7 +204,7 @@ public static class AtomicFile
             }
             catch (IOException ex) when (File.Exists(path) || Directory.Exists(path))
             {
-                throw new WriteRefusedException($"could not create {path}: it already exists — nothing written", ex);
+                throw Exists(path, ex);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException
                                        && attempt < RetryDelaysMs.Length && File.Exists(temp))
@@ -209,6 +213,9 @@ public static class AtomicFile
             }
         }
     }
+
+    private static WriteRefusedException Exists(string path, Exception? inner) =>
+        new($"could not create {path}: it already exists — nothing written", inner);
 
     private static FileStream OpenRead(string path)
     {

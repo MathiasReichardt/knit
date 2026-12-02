@@ -1,34 +1,44 @@
 namespace Knit.Core.IO;
 
 /// <summary>
-/// Moves that never replace what is at the destination. A move without
-/// overwrite already fails there; this names that failure — a destination
-/// another writer created after the caller's existence check — as a refusal
-/// instead of an internal error.
+/// Moves that never replace what is at the destination, even when another
+/// writer creates it after the caller's existence check: a refusal, not an
+/// internal error. On Unix the check and the rename are one syscall.
 /// </summary>
 public static class NoOverwrite
 {
     /// <exception cref="WriteRefusedException">Something already exists at <paramref name="to"/>.</exception>
     public static void MoveFile(string from, string to) =>
-        Move(from, to, () => File.Move(from, to, overwrite: false));
+        Move(from, to, File.Exists(from), () => File.Move(from, to, overwrite: false));
 
     /// <exception cref="WriteRefusedException">Something already exists at <paramref name="to"/>.</exception>
     public static void MoveDirectory(string from, string to) =>
-        Move(from, to, () => Directory.Move(from, to));
+        Move(from, to, Directory.Exists(from), () => Directory.Move(from, to));
 
-    private static void Move(string from, string to, Action move)
+    // sourceFits: a file move given a folder (or the reverse) goes to .NET, which refuses it.
+    private static void Move(string from, string to, bool sourceFits, Action move)
     {
+        // A case-only rename finds its own source at the destination; that is not a clash.
+        var caseOnly = string.Equals(Path.GetFullPath(from), Path.GetFullPath(to), StringComparison.OrdinalIgnoreCase);
+        if (sourceFits)
+        {
+            switch (NoReplaceRename.TryMove(from, to))
+            {
+                case NoReplaceRename.Outcome.Moved: return;
+                case NoReplaceRename.Outcome.Exists when !caseOnly: throw Exists(from, to, null);
+            }
+        }
         try
         {
             move();
         }
-        // A case-only rename finds its own source at the destination; that failure is not a clash.
         catch (IOException ex) when (ex is not WriteRefusedException
-                                     && (File.Exists(to) || Directory.Exists(to))
-                                     && !string.Equals(Path.GetFullPath(from), Path.GetFullPath(to),
-                                         StringComparison.OrdinalIgnoreCase))
+                                     && (File.Exists(to) || Directory.Exists(to)) && !caseOnly)
         {
-            throw new WriteRefusedException($"could not move {from} to {to}: it already exists — nothing moved", ex);
+            throw Exists(from, to, ex);
         }
     }
+
+    private static WriteRefusedException Exists(string from, string to, Exception? inner) =>
+        new($"could not move {from} to {to}: it already exists — nothing moved", inner);
 }
