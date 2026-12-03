@@ -153,7 +153,7 @@ content.
 **The checkout's `.knit/` may only be a pointer.** `knit root` redirects a
 checkout to another repo's knit state — a git worktree to its main checkout,
 or a project repo to a shared knit repo. The path lives in the uncommitted
-`config.local.json` (it is a fact about this machine); reads *and* writes then
+`config.local.json`; reads *and* writes then
 go to the target, so an agent in a worktree edits the main checkout's
 state. Commands don't announce it — `knit root --json` shows where and why
 ([`knit-cli`](../knit-cli/SKILL.md) skill), and `knit status` states it.
@@ -316,9 +316,8 @@ follows from it; the parent/type combos below are enforced by
   **project** axis: the PM-side checklist item (register a trademark,
   book a venue). Parent is restricted to `project` or another `todo`;
   it can't sit at root, and code items never nest under it. Todos are
-  **shown by default** everywhere — `knit timeline --hide-todos` (and the
-  matching timeline toggle in the web UI) is the only opt-out, and it's a
-  render filter, not a graph filter. See
+  **shown by default** everywhere — `knit timeline --hide-todos` is the
+  only opt-out, and it's a render filter, not a graph filter. See
   [`knit-projects`](../knit-projects/SKILL.md).
 
 **Altitude of detail by type.** Epics and features are framed in *user /
@@ -386,8 +385,8 @@ ancestor releases them.
 ### Ref format
 
 `<bucket>:<slug>` identifies any artifact. A KB ref always names its bucket —
-slugs are unique per bucket, not repo-wide, so a bare slug is refused (the
-error suggests the full ref). Only items take a bare id. Buckets:
+slugs are unique per bucket, not repo-wide, so a bare slug is refused.
+Only items take a bare id. Buckets:
 
 - `item:<id>` — tracker item. Full 18-char id when written into a document;
   a prefix turns ambiguous as the repo grows.
@@ -399,9 +398,8 @@ error suggests the full ref). Only items take a bare id. Buckets:
 - `log:<YYYY-MM-DD-slug>` — dated entry (retro, incident).
 - `idea:<slug>` — pre-tracker idea.
 - `source:<id>` — external reference (RFC, spec, vendor doc).
-- `design:<slug>` — design doc under `.knit/designs/`. Slug is
-  filename-derived (`<slug>-design.md`); resolves the active doc, then
-  the `completed/<slug>/` archive. Use it to cross-reference, jump to,
+- `design:<slug>` — design doc under `.knit/designs/`, active or
+  archived. Use it to cross-reference, jump to,
   or `ref show` a design from any document. **Not** a KB bucket — it
   lives outside `.knit/kb/` and has no `kb` subcommands. An item is
   associated with its design via the `design:` frontmatter field, not a
@@ -458,21 +456,17 @@ incoming refs and moves the whole folder for folder-form entries. See
 [`knit-cli`](../knit-cli/SKILL.md) skill > Renames are tooling-only and the
 per-area skills for the exact commands.
 
-**Indexing is derived.** The on-disk files are authoritative; the
-indexes over them are derived, rebuilt on write (`knit kb index`
-regenerates the KB's).
+`knit kb index` regenerates the KB index.
 
-**Nothing vanishes.** Any authored file Knit can't load or address (bad
-id, a folder in `items/`, missing `readme.md`, wrong suffix, unknown bucket,
-malformed frontmatter) is surfaced by `knit verify` and the web doctor
-view with a path + reason — never silently skipped.
+**Nothing vanishes.** A file Knit can't load is reported by `knit verify`
+with path + reason.
 
 ### Link table (`## Links`)
 
 Every typed relation — item↔item, item↔KB, KB↔KB — lives in a body
 `## Links` markdown table on the source file.
 
-Rel vocabulary (case-insensitive parse, canonical case write):
+Rel vocabulary:
 
 - `Parent` — at most one per file.
 - `Blocks` — this file blocks the target.
@@ -484,13 +478,11 @@ Rel vocabulary (case-insensitive parse, canonical case write):
 - `Branch` / `Repo` / `PR` / `Commit` — work that lives outside the repo:
   a git branch, a repository (a declared mount, a directory, or a git URL),
   the full URL of a pull / merge request, and a commit (SHA or URL). Several of each are
-  legitimate; a branch is stored as written, since Knit never shells
-  out to git.
+  legitimate; a branch is stored as written.
 
 Target is a relative markdown link from the source file — except for the
 three external rels, whose target is a name or a URL. Notes are
-one-line free-form prose. No `## Links` header ⇒ no links — Knit
-never writes a header-only table.
+one-line free-form prose.
 
 ### Reserved h2 sections
 
@@ -518,8 +510,7 @@ heading for you.
   heading is stored but never reaches `acceptance_criteria[]`.
 - `## Code pointers` — one-line bullets pointing at code worth
   reading (symbol names like `ItemUtils.Save` preferred over
-  `path:line`); extracted by `knit context` into `code_pointers[]` as
-  plain strings, same bullets-only rule. Starting hints, not an exhaustive list.
+  `path:line`); read by `knit context`, bullets only. Starting hints, not an exhaustive list.
   Seeded by no template — add it when there is code to point at.
 
 ### Authoring style

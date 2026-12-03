@@ -29,9 +29,7 @@ against.
 
 - **Flags are the primary surface** (agents cannot answer the interview bare
   `knit root` offers on a terminal):
-  - `knit root` — effective root, origin, checkout; `--json` has
-    `root` / `origin` (`walk` | `local` | `redirect` | `explicit` |
-    `environment`) / `checkout` / `failure`.
+  - `knit root` — effective root, where it came from, checkout.
   - `knit root <path>` — point at another knit repo.
   - `knit root --worktree` — point at the main checkout (from the `.git` file).
     A worktree left unset while main has a `.knit/` gets a stderr note on every

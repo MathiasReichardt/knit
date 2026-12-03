@@ -126,10 +126,9 @@ Seeded by `design new`. Fill the ones that apply; remove the rest with
   and the status silently disappears.
 
 Write a section without opening an editor:
-`knit design edit <slug> --set-section "Goals" --value "<bullets>"` —
-replaces the section's content, or appends the section if it isn't there
-yet, which is how the on-demand sections below get created. Active docs
-only; `Links` / `Comments` are refused.
+`knit design edit <slug> --set-section "Goals" --value "<bullets>"`. It
+appends the section if it isn't there yet — how the on-demand sections
+below get created.
 
 Added on demand, the first time each has content:
 
@@ -518,13 +517,9 @@ linked item subtree since the last session.
 
 When the design has shipped and the linked items are all `done`:
 
-- `knit design archive <slug>` — moves
-  `.knit/designs/<slug>-design.md` →
-  `.knit/designs/completed/<slug>/<slug>-design.md`.
-- `--cycle <n>` to add a cycle suffix (`<slug>/<n>-design.md`) if
-  the design iterates and you're keeping each cycle's snapshot.
-- Markdown links to the doc, and its own relative links, are repointed;
-  `design:<slug>` refs keep resolving to the archive.
+- `knit design archive <slug>`; `design:<slug>` refs keep resolving.
+- `--cycle <n>` adds a cycle suffix if the design iterates and you're
+  keeping each cycle's snapshot.
 - Confirm with the user before archiving, then sweep the design's
   `proposed` ADRs ([`knit`](../knit/SKILL.md) skill > ADR vs design
   `## Design Decisions`). Dropping a design sweeps them too, as

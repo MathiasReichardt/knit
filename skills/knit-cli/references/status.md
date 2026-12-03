@@ -13,11 +13,9 @@ knit status --under <epic-id>            # one branch
 
 - **Scope flags only** — `--project`, `--milestone`, `--slate`,
   `--under`, AND-ed. There is deliberately **no state / type / assignee
-  filter**: a completion percentage over a set that already dropped done
-  items is always 0%. Want rows instead of a rollup? That's `list`.
-- **`percent` is done over non-dismissed.** Dismissed work was descoped,
-  so it leaves the denominator — otherwise a finished project is capped
-  below 100% forever.
+  filter**. Want rows instead of a rollup? That's `list`.
+- **`percent` is done over non-dismissed.** Dismissed work leaves the
+  denominator.
 - **Containers count.** An epic is an item, so it sits in `total` and
   drags the percentage until its children close. Use `--under <epic>`
   when you want the branch, not the repo.
@@ -25,16 +23,13 @@ knit status --under <epic-id>            # one branch
   the human rendering truncates each to 10 rows and points at
   `knit list --blocked` / `--overdue`.
 - `health` is only reported when the scope resolves to **exactly one**
-  project — three projects' signals have no defensible way to merge.
-- An unknown `--project` **errors**; it never reports a silent 0-item
-  scope that would read as "this project is empty".
+  project.
 
 ## Status report
 
 `knit status report` writes `project-status.md`: a plain-markdown page for
 readers who don't use Knit (in one minute, needs attention, projects,
-deadlines, designs), linking into `.knit/`. Derived by code, no prose of its
-own; same data on the same day gives the same bytes.
+deadlines, designs), linking into `.knit/`.
 
 ```bash
 knit status report                 # writes status_report.path (default project-status.md)

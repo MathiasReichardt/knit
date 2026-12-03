@@ -49,8 +49,7 @@ Group → commands. Run `knit <cmd> --help` for flags.
     default-no question. A `CLAUDE.md` that imports `@AGENTS.md` gets it via
     `AGENTS.md`. Without a terminal, `--agents-file project` writes it; without
     the flag, nothing is written.
-  - Installs stamp `<skills-root>/.knit-bundle.json` with the producing binary's
-    version. A bare `skill update` refreshes every bundle it finds (repo and
+  - A bare `skill update` refreshes every bundle it finds (repo and
     global, both styles), one line each; `--global` / `--style` / `--target`
     narrow it, `--check` reports without writing.
     A bundle newer than the binary is flagged: update `knit`, not the skills —
@@ -261,16 +260,6 @@ flag in scripted / `--json` mode) and only sweeps open descendants.
 
 There is no single wrapper — check the shape before you `jq` it:
 
-| Command | Top level | Items at |
-| --- | --- | --- |
-| any mutator (`add`, `start`, `set`, …) | the item object itself | `.` |
-| `comment` | `{ item_id, comment }` | — (the new comment) |
-| `list`, `ready` | `{ items: [...] }` | `.items[]` |
-| `tree` | `{ roots: [...], unparented: [...] }` | `.roots[].item`, recursing into `.children[]` |
-| `search` | `{ hits: [...] }` | `.hits[]` (kind + id + snippet, not a full item; `type`/`state` only on item hits) |
-| `timeline` | `{ from, to, nodes, edges, milestones }` | `.nodes[]` (timeline shape, not `JsonItem`) |
-| `status` | counts + `{ by_assignee, blocked_items, overdue_items }` | `.blocked_items[]` / `.overdue_items[]` (full `JsonItem`s) |
-
 - `tree`'s `unparented` is the **orphan** bucket — items whose `parent:`
   points at an id that doesn't resolve. Items with no parent at all are
   roots, not orphans. Both buckets have to be read to see every item.
@@ -307,10 +296,8 @@ Resolving:
 
 Closing a blocker resolves nothing. Every call that closes an item
 (`done`, `dismiss`, `set state=`) lists the open items still blocked by
-it with the fix per item; `--json` carries them as `blocked_dependents`
-(`id`, `title`, `remaining` — what else blocks it, null ⇔ this was the
-only impediment). The key is present only when the call closed the item
-(`[]` when nothing depends), on each `cascaded` entry too. `verify` warns
+it with the fix per item; `--json` carries them as `blocked_dependents`,
+present only when the call closed the item. `verify` warns
 on the rows left behind.
 
 The `blocked` key in `--json` (`show`, `list`, `timeline`) is the
@@ -362,8 +349,6 @@ write to an item someone changed since you read it is re-applied onto theirs:
 
 ### Hand-edited files that knit refuses
 
-- **Not UTF-8** (UTF-16, or a legacy code page like Windows-1252): every read
-  of the file exits `4` naming the file and the line — re-save it as UTF-8.
 - **A known key knit can't parse** (`due: 20.11.2026`, `priority: urgent`,
   `type: storry`): the item still lists and shows (a `read-only` row in `show`,
   `field_problems` in `show --json`), but every write to it exits `4` naming
@@ -453,9 +438,7 @@ knit design edit widget      --delete-section "Non-goals"
 
 Pick by intent: `--value ""` means "this section applies, nobody has
 filled it in yet"; `--delete-section` means "this section does not apply
-to this item". An unknown heading is an error naming the sections the
-item does have — a typo never reports a cleanup that didn't happen — and
-a typo in the second name leaves the first section alone.
+to this item".
 
 ### Minted ids can differ from what you asked for
 
@@ -499,9 +482,7 @@ existing children. Scripted / `--json` runs need `--yes`. Details:
 
 ## Version
 
-`knit version` prints the binary's version as a single stdout line, with
-no build metadata. `knit --version` is an alias emitting the identical
-line — either is safe to capture in a script.
+`knit version` (or `--version`) prints one line, safe to capture.
 
 ## Repo format version
 
@@ -517,10 +498,7 @@ version, **not** the binary's. It stays `1` for now.
 
 ## Licenses
 
-`knit licenses` prints Knit's MIT license plus the notices for the
-third-party code compiled into the binary (embedded — no repo, network or
-side files needed); `--third-party` narrows it to the notices, `--out <dir>`
-writes both files instead of printing.
+`knit licenses` prints Knit's license and the third-party notices.
 
 ## Hit friction?
 

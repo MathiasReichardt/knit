@@ -47,8 +47,7 @@ the file behind each layer.
   `(unknown key)` — a typo'd `due_soon_day` is inert, not an error, so it has
   to be visible.
 - `repo_name` is the name `knit web` shows in its header (and tab title);
-  unset means the repo's folder name. The web UI renames in place, writing
-  `config.json` — refused while `config.local.json` sets it.
+  unset means the repo's folder name.
 - `tree_sort` (`rank` / `state`, default `rank`) — sibling order for `tree`,
   `list --sort tree`; a reading preference, settable `--global`.
 - A config file that does not parse is refused rather than reported as a

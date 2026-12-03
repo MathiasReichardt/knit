@@ -142,18 +142,13 @@ When you're acting on one known item, keep using `knit show`.
 other agent's. Run `knit root --worktree` once, non-interactively — then every
 command reads and writes the main checkout's `.knit/`. `knit root --local`
 keeps the worktree's own on purpose. Check with `knit root --json`. Until one
-of them runs, every command prints a stderr note saying so. A branch older than
-`.knit/` has none at all: merge main into it, then `knit root --worktree` —
-never `knit init` there (a second `config.json` conflicts with main's). In a
-bare repo's worktree there is no main checkout: run the `knit root <path>` the
-note names. Once redirected, never edit the worktree's own `.knit/` files —
+of them runs, every command prints a stderr note saying so. Once redirected, never edit the worktree's own `.knit/` files —
 [`knit-cli`](../knit-cli/SKILL.md) skill > Root.
 
 **A fresh clone may refuse until it is set up.** When every command says the
 checkout requires a setting it hasn't filled in, run `knit config setup` with
 the answers as flags (`--knit-root <path>`, `--mount <name>=<path>`), using
-the hint the error quotes. A refusal for a missing handle is fixed with
-`knit config set --global handle <you>`. Ask the user for a path or handle
+the hint the error quotes. Ask the user for a path or handle
 you don't know; don't guess one.
 
 ### 1. Select item
@@ -170,9 +165,8 @@ you don't know; don't guess one.
   **ask before executing it** — confirm the scope, then `knit approve
   <id>`. Never approve one on your own initiative.
 - **Claim it now: the item reaches `in-progress` before any work**, not
-  retroactively once it's finished. `knit start <id>` is the usual path —
-  it also assigns the item to the current user, reporting a takeover when
-  it was someone else's (`--keep-assignee` leaves it theirs). `knit set
+  retroactively once it's finished. `knit start <id>` is the usual path
+  (it also assigns you). `knit set
   <id> state=in-progress` does the state change alone. State is the
   heading icon; no separate status line in the body.
 
@@ -316,8 +310,7 @@ you don't know; don't guess one.
   design `## Design Decisions`); `knit dismiss` sweeps them as
   `rejected`. State → `done`. Blocks do **not**
   clear: `done` / `dismiss` list the open items still blocked by this one,
-  each with its fix (`knit unblock` when this was its only impediment,
-  else `knit unlink <blocked> <this>`). Resolve each one the work actually
+  each with its fix. Resolve each one the work actually
   unblocked; ask the user when unsure — the block may still stand.
 - If the repo has a status page, regenerate it after closing a project or
   epic, or opening a PR for the work:

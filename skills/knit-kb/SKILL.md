@@ -35,9 +35,6 @@ The argument the skill is called with picks the subcommand.
 
 ## KB topic overview
 
-Empty repos show no folders; first `knit kb add ...` creates the
-bucket folder and `index.md` on demand.
-
 - **features/** (`feature:<slug>`) — per-feature living docs.
   *Use when* a shipped feature needs documentation that outlives any
   single item (architecture sketch, integration surface, gotchas).
@@ -147,9 +144,7 @@ will flag a title drift.
   `--origin item:<id>` for the item whose work produced it — or both.
   This is the structured back-link that lets a future reader (or agent)
   trace the ADR to its motivating plan; it's distinct from `feature:`
-  (the feature living-doc the decision *shapes*). Each origin ref must
-  resolve — a typo is rejected at add time, and `knit verify` later
-  flags an origin whose target was deleted or renamed. Set it on an
+  (the feature living-doc the decision *shapes*). Set it on an
   existing ADR with `knit kb set adr:<slug> origin "design:<slug>, item:<id>"`.
 - Fill the three sections; keep them prose-tight (3–5 sentences each
   is usually enough).
@@ -216,19 +211,8 @@ directory declared in config, because a bare `../` path is refused
   entry — follow verify's hint. Detail: [`knit-cli`](../knit-cli/SKILL.md)
   skill > Mounts.
 
-**An entry written before mounts existed** (or added wrong) carries a bare
-`path: ../Docs/x.pdf` and no `mount:`. It still lists and shows — only
-opening it in the SPA is refused — so this is a repair, not an outage:
-
-1. `knit kb show <ref> --source-path` prints where it points, so the path
-   can be checked before anything is rewritten;
-2. declare a mount covering it (`knit mount add docs ../Docs`);
-3. re-point the entry at the real path — `knit kb set <ref> path
-   ../Docs/x.pdf` — and the split form is stored, exactly as at add time.
-   Step 3 is per entry; there is no bulk adopt command yet.
-
-The summary lives in frontmatter and is what `knit kb list` /
-`knit context` will render alongside the ref.
+A bare `../` `path:` with no `mount:` (added wrong): declare a mount
+covering it, then `knit kb set <ref> path <real path>`.
 
 ### Write an entry's body
 
@@ -238,11 +222,8 @@ every body write (filling an ADR's Context/Decision/Consequences,
 pasting source TOC bullets, updating a living doc) rather than opening
 the file. `kb set` is the frontmatter counterpart.
 
-`knit kb edit <ref> --delete-section "<h2>"` (repeatable) removes a
-heading and its content — for an ADR section the decision doesn't have.
-`--value ""` is the other operation: it empties a section you intend to
-fill. Don't leave template headings standing empty — `knit kb show`
-prints the body verbatim, so a reader sees every one of them.
+Don't leave template headings standing empty: remove one that doesn't
+apply with `knit kb edit <ref> --delete-section "<h2>"`.
 
 ### Tag an entry
 
@@ -266,15 +247,12 @@ stays a real source entry and the children hang off it
 (`source:vendor/api-spec`) — there are no pure category folders.
 
 1. `knit kb split <bucket>:<slug>` — moves `<slug>.md` →
-   `<slug>/readme.md` atomically. Existing refs keep resolving, and the
-   relative paths that pointed at the old file are repointed for you.
+   `<slug>/readme.md`; existing refs keep resolving.
 2. Pick which `##` sections of `readme.md` to extract as sub-docs.
    Good candidates: long sections, sections referenced by multiple
    items, sections that diverge in tempo from the rest.
 3. Create each sub-doc with `knit kb add <bucket> <slug>/<sub>` (a
-   source child still needs its `--url` / `--path`). The nested slug form only works
-   after the parent has been split — the command refuses if the
-   parent is still flat. The result is `<slug>/<sub>.md` next to
+   source child still needs its `--url` / `--path`). The result is `<slug>/<sub>.md` next to
    `readme.md`, with frontmatter scaffolded like a top-level entry.
    Keep a one-line pointer to it from `readme.md` (under the section
    heading it replaces, or a `## Sub-docs` index).
@@ -311,13 +289,8 @@ If they get out of sync (you deleted one, a merge dropped a section):
 **Never edit KB filenames or item folder names directly.**
 
 - `knit kb rename <bucket>:<old> <new>` — renames the file (or the
-  folder for grow-to-folder buckets), rewrites every incoming
-  `KB ref` row across all items atomically, rewrites body-prose refs and
-  markdown links to it (items, KB, designs, project docs), and **rewrites the entry's own
-  identity field**: a source's `id:` is its slug, an ADR's `id:` is the
-  number in its slug (so renumbering an ADR renumbers the field, and a
-  target without a number is refused). Path-identified buckets — doc,
-  feature, log, idea — have no `id:` and never gain one.
+  folder) and rewrites every ref to it it can find
+  ([`knit-cli`](../knit-cli/SKILL.md) skill > Knowledge base).
 - `knit move <item-id> <new-slug>` — same on the tracker side.
 
 After a rename or move, run `knit verify` and fix the prose warnings left
@@ -329,10 +302,8 @@ gone, but every linked Target cell still points at the old path.
 Recovery: rename back, or `knit verify` + `knit relink` to repair.
 
 **An entry whose `id:` disagrees with its filename is a defect, not a
-quirk to route around.** Refs resolve by filename, so the declared id
-resolves nowhere — addressing the entry by it fails, and the failure
-names the file that declares it. `knit verify` reports the drift with
-both values; `knit relink --ids` repairs it from the filename. Never
+quirk to route around.** `knit relink --ids` repairs it from the
+filename. Never
 "fix" it by adding a second entry under the stale id.
 
 The entries-vs-folder-entries + rename/delete/index model KB uses is the

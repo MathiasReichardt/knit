@@ -7,8 +7,7 @@ Four rels point outside the repo. `knit link <id> --branch <name> |
 flags on `knit kb link <ref>` for a KB entry. Several rows of one rel are
 legitimate — work splits across branches, a feature gets a follow-up PR.
 
-- `--branch` — any name, **never validated** (knit doesn't shell out to
-  git), stored as written.
+- `--branch` — any name, **never validated**, stored as written.
 - `--repo` — a declared mount name, a directory, or a git URL (ssh,
   scp-like `git@host:org/x.git`, or https).
 - `--pr` — the full http(s) URL. Forge-agnostic; displayed as
@@ -17,10 +16,7 @@ legitimate — work splits across branches, a feature gets a follow-up PR.
   row), or the full http(s) URL, displayed as `org/repo@abc1234`. Link one
   only when no PR row covers it (direct push, hotfix, backport) or when one
   commit in a large PR is the answer. A rewritten SHA dangles silently.
-- **The target isn't a path**, so these rows carry no relative link and
-  `verify` never reads them as broken; `relink` leaves them alone. A
-  browsable URL is the one form that also becomes a link, under a
-  shortened display.
+- `verify` / `relink` ignore these rows; a URL renders as a link.
 - `knit unlink <id> <target>` takes the target **as displayed**
   (`feature/x`, `org/repo#42`, a SHA) or a PR's / commit's full URL.
 - They surface in `knit context` and inherit down the parent chain like
