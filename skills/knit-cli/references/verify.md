@@ -10,9 +10,7 @@ doesn't. What matters for driving it:
 
 - **Two severities.** *Hard errors* (exit 4) cover structural /
   invisible-file problems: files that won't load or resolve
-  (`invalid_items`, `stray_files` — nothing under `.knit/` may silently
-  vanish: a file no body links, an SVG no doc in its own folder embeds, a file
-  beside items without its item's id prefix or whose item is gone), broken / malformed link targets, title-vs-H1 drift,
+  (`invalid_items`, `stray_files`), broken / malformed link targets, title-vs-H1 drift,
   hierarchy violations, dangling ADR origins, stale identity fields
   (`identity_drift` — a KB `id:` or design `slug:` that disagrees with its
   own filename, so the declared value resolves nowhere). *Warnings* (exit 0) cover
@@ -24,10 +22,7 @@ doesn't. What matters for driving it:
   open item still blocked by a closed one (`stale_blockers`; `sole` ⇔ the row
   is its only impediment — `unblock` it, else `unlink` the blocker, or point
   the row at a new blocker if the block stands), and
-  `svg_files`: an SVG under `.knit/` that isn't well-formed, lacks a `viewBox`,
-  holds what `knit web` strips (`<script>`, `<style>`, `<foreignObject>`, `on*`,
-  an external `href`), repeats an id, has an edge end naming no id, or a node
-  or group without a `<title>`.
+  `svg_files` (an SVG under `.knit/` with a defect the finding names).
 - **Prose refs** are scanned in item, KB, design and project-doc bodies,
   outside code and `## Links` rows, plus the `click` / `link` lines of mermaid
   fences. A code-span with a `<placeholder>` or

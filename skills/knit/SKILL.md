@@ -511,17 +511,11 @@ heading for you.
 - `## Links` — typed relations table; Knit writes it, hand-edit
   triggers lint warnings. Add rows via `knit link` / `knit block` /
   `knit add --parent` / `knit link --kb-ref` (item→KB).
-- `## Comments` — appended by `knit comment <id>`; entries have a
-  fixed `` #### `<id>` · <author> · <date> `` header shape (the id is
-  wrapped in backticks).
-- `## Acceptance Criteria` — extracted by `knit context` into
-  `acceptance_criteria[]` as `{ "text", "checked" }` objects. **Only `- `
-  bullets are extracted** — prose under this heading is stored and
-  displayed but never reaches `acceptance_criteria[]`. A bullet's
-  continuation lines join into its `text`. A leading `[ ]` / `[x]` sets
-  `checked` to false / true (null for a plain bullet), and a bullet
-  holding nothing else is dropped, so the template's seeded `- [ ]`
-  doesn't surface as an empty criterion.
+- `## Comments` — add entries with `knit comment <id>`. Knit parses
+  each entry's `####` header line; leave those as they are.
+- `## Acceptance Criteria` — read by `knit context`. **Only `- `
+  bullets count** (`[ ]` / `[x]` marks one open / met); prose under the
+  heading is stored but never reaches `acceptance_criteria[]`.
 - `## Code pointers` — one-line bullets pointing at code worth
   reading (symbol names like `ItemUtils.Save` preferred over
   `path:line`); extracted by `knit context` into `code_pointers[]` as

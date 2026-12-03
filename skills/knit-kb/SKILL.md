@@ -205,46 +205,16 @@ recorded so future readers can find them.
 directory declared in config, because a bare `../` path is refused
 (nothing may read outside the repo root unless config says so).
 
-- `knit mount list` shows what is declared, with each mount's effective
-  path and whether it resolves.
-- `knit mount add <name> <path>` declares one; the path is relative to
-  the repo root (`../company-docs`) so the committed config stays
-  portable. Add `--local` to write the uncommitted
-  `.knit/config.local.json` instead — use it when the location is
-  specific to this machine — or `--global` for a directory every repo on
-  the machine should see (one docs checkout used from several projects);
-  a global path must be absolute or `~`-anchored, since a relative one
-  would mean a different directory in every repo.
-- Then `knit kb add source <id> --kind file --path <path>` — **pass the
-  real path you can see** (`../company-docs/specs/plan.md`, or an absolute
-  one). A path that leaves the repo root is matched against the declared
-  mounts and stored split (`path: specs/plan.md` + `mount: docs`), with the
-  chosen mount named on stderr. `--mount <name>` is only needed when two
-  mounts overlap; an undeclared or non-covering mount is refused at add
-  time, and a plain repo-relative path is stored exactly as written.
-- **Why the split form.** The mount name is the single point of repointing
-  — `knit mount set docs <elsewhere>` moves every entry riding on it at
-  once. Don't hand-write a `../` path back into `path:` to make the entry
-  look self-contained; use `knit kb show <ref>` (which prints the resolved
-  path) or `knit kb show <ref> --source-path` (the bare path, for
-  `$(...)`).
-- Mounts are **read-only**: they resolve for viewing / opening, and no
-  mutator accepts one. An external repo has its own history.
-
-**If a mount does not resolve** (`mount 'docs' unresolved`, from
-`knit verify` or the SPA), the KB entry is fine — only opening the file
-is disabled, and it is a config problem. Offer the user exactly two
-ways out, don't report a dead end:
-
-1. the committed path is wrong for everyone —
-   `knit mount set <name> <path>`; or
-2. it is right for others but not here —
-   `knit mount set <name> <path> --local`.
-
-`knit mount list` names the layer each value came from (`global`,
-`config.json`, `config.local.json`) and shows a row a later layer
-overrides — a repo mount shadowing a global one of the same name is
-deliberate, not a defect.
+- Declare one with `knit mount add <name> <path>` — committed for the team,
+  `--local` for this machine only, `--global` for every repo here; ask
+  the user which — then
+  `knit kb add source <id> --kind file --path <path>` — **pass the real
+  path you can see**; knit stores it against the mount.
+- Never hand-write a `../` path into `path:`. Read the resolved path with
+  `knit kb show <ref> --source-path`.
+- An unresolved mount (from `knit verify`) is a config problem, not a broken
+  entry — follow verify's hint. Detail: [`knit-cli`](../knit-cli/SKILL.md)
+  skill > Mounts.
 
 **An entry written before mounts existed** (or added wrong) carries a bare
 `path: ../Docs/x.pdf` and no `mount:`. It still lists and shows — only
@@ -266,9 +236,7 @@ The summary lives in frontmatter and is what `knit kb list` /
 that section's content, or appends the section if absent. Use it for
 every body write (filling an ADR's Context/Decision/Consequences,
 pasting source TOC bullets, updating a living doc) rather than opening
-the file: it reindexes the bucket afterwards, and `Links` / `Comments`
-are refused so the structural parsers keep owning them. `kb set` is the
-frontmatter counterpart — the two never overlap.
+the file. `kb set` is the frontmatter counterpart.
 
 `knit kb edit <ref> --delete-section "<h2>"` (repeatable) removes a
 heading and its content — for an ADR section the decision doesn't have.
@@ -322,17 +290,10 @@ stays a real source entry and the children hang off it
 After a hand-edit, a botched merge, or a stray `git mv` slipped past
 the rename discipline:
 
-- `knit verify` — walks every item and KB entry, lists broken
-  `Target` cells (the linked file doesn't exist). Also warns on
-  dangling body-prose refs in items, KB entries, designs and project
-  docs: inline `` `bucket:slug` `` code-spans, `item:` refs without the
-  full id, and `[..](path.md)` / image links into `.knit/` that resolve to
-  nothing. Those are warnings (exit 0); `--strict` promotes them to
-  exit 4 for CI. Read-only — the only prose `relink` repairs is a short
-  `item:` ref, expanded while still unique.
-- `knit relink` — interactive repair. For each break, pick a
-  candidate (resolved by remaining id or slug match), edit the
-  target manually, or skip.
+- `knit verify` finds the breaks. Broken link targets fail (exit 4);
+  dangling prose refs are warnings (exit 0) unless `--strict`, the CI form.
+- `knit relink` repairs them interactively. Detail:
+  [`knit-cli`](../knit-cli/SKILL.md) skill > Repair.
 
 Run `knit verify` after any merge that touched `.knit/` folder
 structure.

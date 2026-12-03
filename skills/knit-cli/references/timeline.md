@@ -49,10 +49,8 @@ knit timeline --from 2026-07-01 --to 2026-09-30   # explicit window
   target is behind us and an `N open` count of the items still in
   it (own link or inherited). `dropped` milestones are hidden unless `--include-done` (they are
   the roadmap's `dismissed`). Both `--milestone` and `--project` narrow
-  the overlay. `--json` carries the same set as a top-level `milestones`
-  array (`project`, `slug`, `title`, `target`, `state`) — **unclipped by
-  the window**, unlike the agenda, because the SPA sizes its own axis
-  from it.
+  the overlay. `--json`'s top-level `milestones` array is **not clipped
+  to the window**, unlike the agenda.
 - **Window is future-focused**: `--range week|month|3m|year|all`
   (default month) starting today — extended back automatically when
   items are overdue, or a `planned` milestone's target has passed.

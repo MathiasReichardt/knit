@@ -92,15 +92,9 @@ readme's `## Goal` at create time, which is the one section worth stating before
 any work exists. The `project` item and the items under it follow
 [`knit`](../knit/SKILL.md) skill > Conventions > Writing items.
 
-**Removing a project** deletes the item + doc folder but **re-roots** its direct
-children (clears their `parent` so they surface at root) rather than cascading
-the subtree — a root-level item is a valid, first-class state, re-homed later by
-setting a new parent. Back-references pointing at the project are left dangling
-by default (run `knit verify`), or scrubbed on request. See
-[`knit-cli`](../knit-cli/SKILL.md) skill > Projects & doc folders (`knit project
-delete`).
-
-Raw flags: [`knit-cli`](../knit-cli/SKILL.md) > Projects & doc folders.
+**Removing a project** (`knit project delete`) is not a cascade: its direct
+children move to the root. Detail and raw flags:
+[`knit-cli`](../knit-cli/SKILL.md) skill > Projects & doc folders.
 
 ## The roadmap
 
@@ -129,12 +123,6 @@ hand (it's a doc); Knit does not generate or maintain its prose.
 Add a roadmap *after* creating a project with `knit project roadmap <slug>` — a
 standalone scaffold that never touches the readme. `project new --roadmap` is for
 scaffolding it up front.
-
-**A roadmap is required before you can create milestones.** `knit project
-milestone new` refuses until the project has a `roadmap.md` — the roadmap is the
-milestone spine, so milestones can't exist without it. Scaffold it
-up front with `project new --roadmap`, or add it first with `knit project roadmap
-<slug>`.
 
 ## The milestone lifecycle
 

@@ -20,30 +20,17 @@ the next state change drifts again. `--dry-run` reports the count first.
 parent, and link rows are untouched — it's a pure state revert.
 Idempotent on items already in `todo`.
 
-## `knit set state blocked` errors
+## Parent is a link, not a field
 
-`blocked` is a flag, not a state: `knit set <id> state=blocked`
-returns a `BadArgument` exit pointing at `knit block`.
+The parent lives in the body `## Links` table; the `parent:` frontmatter
+is a copy of it — don't edit it by hand. Set it with
+`knit link <id> --parent <pid>`, clear it with `knit unlink <id> parent`;
+`retype --parent` re-parents while changing type.
 
-## `knit set <id> parent=…` is rejected — parent is a link
+## `design=` must name an existing design
 
-Parent lives in the body `## Links` table (a relation row), not as a
-settable frontmatter scalar — the `parent:` frontmatter is a derived
-projection. `knit set <id> parent=<pid>` returns a `BadArgument` exit
-pointing at `knit link <id> --parent <pid>` (and `parent=` at
-`knit unlink <id> parent` to clear). Use those verbs — they validate
-the hierarchy and self-parent rules. `retype --parent` re-parents while
-changing type.
-
-## `knit set design=<slug>` validates the slug exists
-
-`design=` checks its value (as does `slate=` — see Slates): the slug must
-resolve to a design doc (active `.knit/designs/<slug>-design.md`, or an
-archived `completed/<slug>/…`). A typo returns a `NotFound` exit citing
-the expected path and pointing at `knit design new <slug>`, rather than
-silently binding a dangling `design:` that `knit context` would then
-report as an "Active design" with no file behind it. An empty value
-(`design=`) still clears the field.
+Active or archived (as `slate=` must name a registered slate — see Slates);
+`design=` clears it.
 
 ## Title and the leading body H1 stay in sync
 
@@ -56,22 +43,13 @@ The leading `# H1` of an item's body is not independent content — it
   it right after the frontmatter if absent. Only the single leading H1
   line is touched; a non-leading heading or prose is never altered.
 
-The web body editor does the reverse: editing the leading H1 there
-updates the title.
-
-A leading H1 that drifts from the title (legacy / hand-edited files) is
-left visible by the renderer rather than hidden, and surfaces in
+A leading H1 that drifts from the title (a hand edit) surfaces in
 `knit verify` — repair toward the body H1.
 
 ## Changing an item's type — use `retype`, not `set type=…`
 
-`knit set` is a low-level scalar editor; it does NOT validate the
-hierarchy. Re-typing an item the wrong way leaves you with a
-feature under a task or an epic with a feature child that is no
-longer a valid descendant.
-
-Use `knit retype` instead — single atomic write, hierarchy-checked
-on both edges, refuses to orphan existing children.
+`knit set` does not check the hierarchy; `knit retype` does, on both
+edges, and refuses to orphan existing children.
 
 ```bash
 knit retype <id> --to feature                  # change type, keep parent
@@ -80,11 +58,4 @@ knit retype <id> --to task --parent ''         # re-parent to root (detach)
 knit retype <id> --to feature --yes --json     # non-interactive (for agents)
 ```
 
-retype validates both edges and refuses (non-zero, with an `error_code`
-in `--json`) on an unknown type, an illegal parent/type combo, a change
-that would orphan existing children, or a parent inside the item's own
-subtree. The message names the offending ids — run it to see specifics.
-
-`--yes` is required for non-TTY / `--json` runs because retype is
-destructive in the "I changed how this fits the tree" sense and you
-should make that choice explicitly when scripted.
+`--yes` is required for non-TTY / `--json` runs.

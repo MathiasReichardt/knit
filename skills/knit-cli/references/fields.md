@@ -82,8 +82,7 @@ knit set <id> tags=               # clear all tags
 - **Normalized on write:** trimmed, empties dropped, case-insensitively
   deduped keeping first-seen casing/order (`API,api` ⇒ just `API`).
   Unset ⇒ empty; the field is only written when non-empty.
-- No `tags+=` / `tags-=` yet — the setter splits on the first `=`, so
-  incremental add/remove is a tracked follow-up; use replace for now.
+- No incremental add / remove — `tags=` replaces the whole set.
 - Filter with `--tag` (repeatable, **AND**) / `--no-tag` (repeatable,
   exclude-any) on `list` + `tree`; `--json` always emits the resolved
   `tags` array (`[]` when none).

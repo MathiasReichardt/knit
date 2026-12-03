@@ -60,5 +60,3 @@ knit kb delete <bucket>:<slug> --force --delete-folder  # folder-form with sub-d
   that pointed at the deleted one; `kb_entries_affected` lists their
   refs. Folder-form deletes also clear refs to the entry's sub-docs.
   The confirmation prompt and the dry-run preview both report the count.
-- Deletes are containment-guarded: a ref that resolves outside
-  `.knit/kb/` is rejected without touching the filesystem.

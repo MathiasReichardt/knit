@@ -250,9 +250,6 @@ flag in scripted / `--json` mode) and only sweeps open descendants.
   disk. Not reversible from the
   CLI — only `git`. Use only when the item must be gone (e.g. created
   by mistake).
-- Only accepts an **item id** (or unambiguous prefix). It cannot be
-  used to delete arbitrary files — the id is resolved through the
-  item store and a missing/ambiguous id is rejected.
 - Refuses when descendants exist unless `--cascade` is passed (or you
   confirm interactively). Interactive run prompts before deleting;
   scripted / `--json` runs require `--yes` (or `--cascade` for

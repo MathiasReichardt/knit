@@ -28,8 +28,6 @@ knit status --under <epic-id>            # one branch
   project — three projects' signals have no defensible way to merge.
 - An unknown `--project` **errors**; it never reports a silent 0-item
   scope that would read as "this project is empty".
-- Same rollup backs the web UI's summary strip (`knit web`), so the two
-  never disagree.
 
 ## Status report
 
@@ -46,7 +44,7 @@ knit status report --stdout        # print instead of writing
 
 - **Never overwrites a hand-written file.** The page's first line is a
   generated marker; a target without it is refused (exit 4) until
-  `--force`. The web UI's menu entry ("Write status report") never forces.
+  `--force`.
 - **`status_report.path`** (repo-only) sets the location, relative to the
   repo root. It and `--out` must stay inside the repo and outside `.knit/`;
   links are relative to the page's own folder. Anything else is `--stdout`.
@@ -55,9 +53,7 @@ knit status report --stdout        # print instead of writing
 - No scope flags — one repo-wide page. Knit writes it, never commits it.
 - **Stale hint.** When a page knit wrote exists and its `Generated` date is
   older than `status_report.stale_days` (repo-only, default `1`), `knit
-  status` prints one dim line, `knit verify` adds a hint (never a failure,
-  not even with `--strict`), and the web UI shows a dot on the menu. Both
+  status` prints one dim line and `knit verify` adds a hint (never a failure,
+  not even with `--strict`). Both
   `--json` forms carry `status_page` only while the page exists. No page, no
   hint — deleting it is how a repo opts out.
-- The web UI shows the page read-only (menu > View status report), its links
-  opening the item, project, design or KB entry they name.

@@ -50,8 +50,7 @@ knit project delete relaunch -y --scrub-links  # also strip back-refs pointing h
   (a parentless item is a valid, first-class state). Deeper descendants
   keep their parent. Re-home a re-rooted item later by setting a parent.
 - Back-references pointing here (`Milestone` rows to its sub-docs,
-  relation links to the item) are **left dangling by default** — matching
-  `knit delete` and the "nothing vanishes" verify/doctor invariant; run
+  relation links to the item) are **left dangling by default**; run
   `knit verify` to find them. `--scrub-links` opts in to removing them.
 - Keys on the folder `<slug>` (the item's `project:` field). A
   folder-less `project` item is removed with plain `knit delete` instead.
