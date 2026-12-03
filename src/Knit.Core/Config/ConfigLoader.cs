@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Knit.Core.IO;
@@ -146,8 +147,8 @@ public static class ConfigLoader
     public static void Save(string knitDir, KnitConfig config, string fileName)
     {
         Directory.CreateDirectory(knitDir);
-        AtomicFile.WriteAllBytes(Path.Combine(knitDir, fileName),
-            JsonSerializer.SerializeToUtf8Bytes(config, KnitConfigJsonContext.Default.KnitConfig));
+        AtomicFile.WriteAllText(Path.Combine(knitDir, fileName),
+            JsonSerializer.Serialize(config, KnitConfigJsonContext.Default.KnitConfig));
     }
 
     /// <summary>
@@ -190,7 +191,7 @@ public static class ConfigLoader
             obj = LocalConfigSignature.Signed(obj);
         }
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        AtomicFile.WriteAllBytes(path, Serialize(obj));
+        AtomicFile.WriteAllText(path, Encoding.UTF8.GetString(Serialize(obj)));
     }
 
     public static string UnsignedWriteRefusal(string path) =>

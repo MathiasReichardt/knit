@@ -1,5 +1,4 @@
 using System.Security.Cryptography;
-using System.Text;
 using Knit.Core.Discovery;
 using Knit.Core.Domain;
 using Knit.Core.Frontmatter;
@@ -174,7 +173,7 @@ public sealed class ItemStore
         if (existing is not null) item = Reconcile(existing, item);
         var filePath = existing ?? ItemLayout.FlatFilePath(_itemsDir, item.Id, Slug.From(item.Title));
         Directory.CreateDirectory(_itemsDir);
-        var content = Encoding.UTF8.GetBytes(_itemFile.Write(item));
+        var content = AtomicFile.EncodeLike(filePath, _itemFile.Write(item));
         AtomicFile.WriteAllBytes(filePath, content);
         // Parsed back, so a later merge compares like with like.
         _read[item.Id] = (SHA256.HashData(content), Parse(content));

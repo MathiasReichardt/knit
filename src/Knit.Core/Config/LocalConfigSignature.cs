@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json.Nodes;
 using Knit.Core.IO;
 using Knit.Core.Paths;
@@ -78,7 +79,7 @@ public static class LocalConfigSignature
             throw new WriteRefusedException($"{path} changed while it was shown — nothing signed; run 'knit trust' again");
         if (ConfigLoader.ReadNodeOrNull(path) is not { } node)
             throw new WriteRefusedException($"{path} does not parse — nothing signed; fix or delete it");
-        AtomicFile.WriteAllBytes(path, ConfigLoader.Serialize(Signed(node)));
+        AtomicFile.WriteAllText(path, Encoding.UTF8.GetString(ConfigLoader.Serialize(Signed(node))));
     }
 
     /// <summary>

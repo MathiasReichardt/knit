@@ -707,6 +707,11 @@ public static class RepoVerifier
     ///   by a write that died before its rename, anywhere under <c>.knit/</c>.</item>
     /// </list>
     /// </summary>
+    private static readonly EnumerationOptions AllFolders = new()
+    {
+        RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = FileAttributes.ReparsePoint
+    };
+
     public static IReadOnlyList<StrayFile> ScanStrayFiles(string root)
     {
         var results = new List<StrayFile>();
@@ -784,6 +789,12 @@ public static class RepoVerifier
             results.Add(new StrayFile(link,
                 "a symlink or junction — knit never reads, writes or lists through one, so what it points to " +
                 "shows nowhere; replace it with the real file or folder"));
+
+        // A file is named by the scan that reads it; a folder's content never gets listed at all.
+        if (Directory.Exists(knitDir))
+            foreach (var dir in Directory.EnumerateDirectories(knitDir, "*", AllFolders)
+                         .Where(NotUtf8FileException.HasUnspellableName).Order(StringComparer.Ordinal))
+                results.Add(new StrayFile(dir, $"a folder: {NotUtf8FileException.NameReason}; nothing in it shows"));
 
         return results;
     }

@@ -11,14 +11,26 @@ the update check adds the manifest they read to its release job.
 
 ---
 
-## Full title on hover where it is cut off
+## Full title in narrow panes
 
 On a narrow screen a title is cut off in a details header or a tree row
 (`truncate`), and nothing shows the rest.
 
 - **Scope:** the details headers of items, KB docs, designs and projects, and
   the tree rows of their panes.
-- **A tooltip with the full title** on each, as a simple fallback.
+- **Header: wrap the actions before cutting the title.** Today the action
+  buttons drop to a second line only once the title group would shrink below
+  its `basis-56` floor, so the title is cut long before that. The title group
+  takes its natural width as basis (`basis-auto`) instead: the buttons wrap as
+  soon as title and buttons don't both fit on one line. Same rule in every
+  details header that has actions.
+- **Header title: at most two lines** (`line-clamp-2`), cut after that. A
+  narrow column of one word per line can't happen: once the actions wrap the
+  title has the full row, so a line holds as many words as the pane is wide,
+  and the clamp caps the height. A pane too narrow even for that is the pane's
+  minimum width to fix, not the header's.
+- **A tooltip with the full title** on each, as a fallback for a title clamped
+  in the header, and for tree rows (they stay one line, `truncate`).
 - **A header that already has a tooltip:** keep it, put the full title in front
   of it on its own line. The item header's "Edit title" comes from
   `InlineValue`'s `title` (`nameFromContent`), via `EditableHeading`.
@@ -27,10 +39,12 @@ On a narrow screen a title is cut off in a details header or a tree row
   this in all supported browsers; if not, use the SPA's own tooltip/popover.
 - **Investigate first:** which header / row component each view uses, so one
   tooltip serves all.
-- **Acceptance:** at a narrow width, in each of the four views, hovering a
-  cut-off title in the details header and in a tree row shows the whole title,
-  wrapped and fully visible; a header with an existing tooltip still shows that
-  text below the title.
+- **Acceptance:** a title that fits the pane width is never cut in a details
+  header — the actions go to a second line instead; a longer one takes at most
+  two full-width lines. At a narrow width, in each of the four views, hovering
+  a cut-off title in the details header and in a tree row shows the whole
+  title, wrapped and fully visible; a header with an existing tooltip still
+  shows that text below the title.
 
 ---
 

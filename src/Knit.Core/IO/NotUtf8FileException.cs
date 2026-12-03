@@ -17,4 +17,15 @@ public sealed class NotUtf8FileException : IOException
     public static NotUtf8FileException InvalidBytes(string? path, int line) =>
         new($"refusing to read {path ?? "the file"}: line {line} is not valid UTF-8 " +
             "(likely saved in a legacy encoding such as Windows-1252) — re-save it as UTF-8");
+
+    public const string NameReason = "its name is not valid UTF-8, so knit can't open it — rename it";
+
+    public static NotUtf8FileException Name(string path) => new($"{path}: {NameReason}");
+
+    /// <summary>
+    /// A listed path that doesn't open because its name isn't UTF-8: Unix allows
+    /// any bytes, and .NET lists the bad ones as U+FFFD, a name that matches nothing.
+    /// </summary>
+    public static bool HasUnspellableName(string path) =>
+        !OperatingSystem.IsWindows() && Path.GetFileName(path).Contains('�') && !Path.Exists(path);
 }

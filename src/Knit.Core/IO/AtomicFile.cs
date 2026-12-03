@@ -86,8 +86,41 @@ public static class AtomicFile
 
     public const int MaxReadBytes = 8 * 1024 * 1024;
 
+    /// <summary>Writes <paramref name="content"/> as <see cref="EncodeLike"/> encodes it.</summary>
     public static void WriteAllText(string path, string content) =>
-        WriteAllBytes(path, Utf8NoBom.GetBytes(content));
+        WriteAllBytes(path, EncodeLike(path, content));
+
+    /// <summary>
+    /// <paramref name="content"/> as UTF-8 with LF line ends, unless the file at
+    /// <paramref name="path"/> has CRLF ones or a BOM: a rewrite keeps both, or a
+    /// CRLF repo without autocrlf sees every line of the file change.
+    /// </summary>
+    public static byte[] EncodeLike(string path, string content)
+    {
+        var (bom, crlf) = StyleOf(path);
+        content = content.Replace("\r\n", "\n");
+        if (crlf) content = content.Replace("\n", "\r\n");
+        var bytes = Utf8NoBom.GetBytes(content);
+        return bom ? [.. Encoding.UTF8.Preamble, .. bytes] : bytes;
+    }
+
+    // The first line end decides: a file mixing both is already inconsistent.
+    private static (bool Bom, bool Crlf) StyleOf(string path)
+    {
+        try
+        {
+            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            var head = new byte[8192];
+            var read = stream.ReadAtLeast(head, head.Length, throwOnEndOfStream: false);
+            var span = head.AsSpan(0, read);
+            var lf = span.IndexOf((byte)'\n');
+            return (span.StartsWith(Encoding.UTF8.Preamble), lf > 0 && span[lf - 1] == '\r');
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return (false, false);
+        }
+    }
 
     /// <summary>
     /// <see cref="WriteAllText"/> for a file that must not exist yet. A check
@@ -229,6 +262,10 @@ public static class AtomicFile
             {
                 if (attempt >= RetryDelaysMs.Length) throw new FileLockedException(path, ex);
                 Thread.Sleep(RetryDelaysMs[attempt]);
+            }
+            catch (FileNotFoundException) when (NotUtf8FileException.HasUnspellableName(path))
+            {
+                throw NotUtf8FileException.Name(path);
             }
         }
     }
