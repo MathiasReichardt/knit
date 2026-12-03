@@ -14,8 +14,8 @@ public static class ReadyCommand
         var cmd = new Command(
             "ready",
             "Inventory of items ready to work on: any open state (todo or "
-            + "in-progress) with no `blocked` flag. `Blocked by` link rows don't "
-            + "count — only the flag `knit block` sets does. Containers (a project, "
+            + "in-progress) that isn't blocked — no `blocked:` reason and no "
+            + "`Blocked by` link row. Containers (a project, "
             + "an epic with open children) are listed too; for a single "
             + "recommendation of leaf work use `knit next`. Order: Rank ascending.");
         var mineOpt = new Option<bool>("--mine") { Description = "Only items assigned to me" };

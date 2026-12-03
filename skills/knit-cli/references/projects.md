@@ -110,10 +110,7 @@ knit add todo "Register the trademark" --parent <project-id>
   under it. A hand-edit that breaks this (a todo at root, or under a
   task) surfaces as a `knit verify` hierarchy violation.
 - Todos are ordinary items otherwise: states, `blocked`, `due`,
-  assignee, links all work. Dev-facing views (`knit tree` without a
-  project scope) hide them by default; scope to a project to surface
-  them. Full planning workflow:
-  `knit-projects`.
+  assignee, links all work. Full planning workflow: `knit-projects`.
 
 ## Linking to milestones
 
