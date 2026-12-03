@@ -334,10 +334,33 @@ public class FrontmatterTests
     [InlineData("due: 20.11.2026", "due: '20.11.2026'")]
     [InlineData("priority: urgent", "priority: 'urgent'")]
     [InlineData("health: green", "health: 'green'")]
+    [InlineData("created: yesterday", "created: 'yesterday'")]
     public void A_known_key_that_does_not_parse_is_named_as_a_problem(string line, string expected)
     {
         var item = File.Read($"---\nid: x\ntitle: t\n{line}\n---\n");
         Assert.Contains(item.FieldProblems, p => p.StartsWith(expected, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void A_comment_date_that_does_not_parse_is_named_as_a_problem()
+    {
+        var item = File.Read("---\nid: x\ntitle: t\n---\n\n## Comments\n\n#### `c1` · alice · last week\nhi\n");
+        Assert.Contains(item.FieldProblems, p => p.StartsWith("comment `c1`:", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void An_h4_inside_a_comment_stays_in_its_text()
+    {
+        var item = File.Read("---\nid: x\ntitle: t\n---\n\n## Comments\n\n#### `c1` · alice · 2026-11-20 10:00 UTC\nintro\n#### Details\nmore\n");
+        Assert.Empty(item.FieldProblems);
+        Assert.Equal("intro\n#### Details\nmore", Assert.Single(item.Comments).Body);
+    }
+
+    [Fact]
+    public void Text_before_the_first_comment_header_is_named_as_a_problem()
+    {
+        var item = File.Read("---\nid: x\ntitle: t\n---\n\n## Comments\n\nstray note\n");
+        Assert.Contains(item.FieldProblems, p => p.Contains("'stray note'", StringComparison.Ordinal));
     }
 
     [Fact]

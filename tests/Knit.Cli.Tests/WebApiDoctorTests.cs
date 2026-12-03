@@ -396,7 +396,7 @@ public class WebApiDoctorTests
         // An invalid item file: the name's id-part ("notanid") isn't a valid
         // NanoID, so it silently vanishes from list/tree without this scan.
         File.WriteAllText(Path.Combine(knitDir, "items", "notanid-thing.md"),
-            "---\nid: notanid\ntitle: Thing\ntype: task\nstate: todo\n---\n\n# Thing\n");
+            "---\nid: notanid\ntitle: Thing\ntype: task\nstate: todo\ncreated: 2026-01-01T00:00:00Z\n---\n\n# Thing\n");
 
         // A stray design file: missing the `-design.md` suffix, so it never
         // shows in `design list` — surfaced as a stray file.

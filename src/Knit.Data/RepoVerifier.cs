@@ -680,7 +680,9 @@ public static class RepoVerifier
             if (nameIdValid && !string.Equals(fmId, nameId, StringComparison.OrdinalIgnoreCase))
                 results.Add(new InvalidItemFile(file,
                     $"id mismatch: frontmatter '{fmId}' vs name '{nameId}'"));
-            foreach (var problem in ItemFile.FieldProblems(fields))
+            if (!fields.TryGetValue("created", out var created) || string.IsNullOrWhiteSpace(created?.ToString()))
+                results.Add(new InvalidItemFile(file, "missing 'created' — it reads as the current time, and the next write stores that"));
+            foreach (var problem in ItemFile.FieldProblems(fields).Concat(ItemFile.CommentProblems(content)))
                 results.Add(new InvalidItemFile(file, $"{problem} — every write to this item is refused until it is fixed"));
         }
     }

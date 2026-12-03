@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Knit.Cli.Output;
 
 namespace Knit.Cli.Tests;
@@ -737,5 +738,40 @@ public class MoveVerifyRelinkTests
 
         var json = JsonDocument.Parse(root.Run("verify", "--json").Stdout).RootElement;
         Assert.Contains(json.GetProperty("invalid_items").EnumerateArray(), f => f.ToString().Contains("20.11.2026"));
+    }
+
+    // A bad comment date read as 1970 and the next write stored that.
+    [Fact]
+    public void A_comment_date_that_does_not_parse_refuses_writes_and_verify_names_it()
+    {
+        using var root = new TempKnitRoot();
+        Init(root);
+        var id = JsonDocument.Parse(root.Run("add", "task", "x", "--json").Stdout).RootElement.GetProperty("id").GetString()!;
+        Assert.Equal(0, root.Run("comment", id, "hi").ExitCode);
+        var item = ItemFixtures.FirstItemFile(root);
+        File.WriteAllText(item, Regex.Replace(File.ReadAllText(item), @"\d{4}-\d\d-\d\d \d\d:\d\d UTC", "last week"));
+        var before = File.ReadAllBytes(item);
+
+        var start = root.Run("start", id);
+
+        Assert.NotEqual(0, start.ExitCode);
+        Assert.Contains("last week", start.Stderr);
+        Assert.Equal(before, File.ReadAllBytes(item));
+        var json = JsonDocument.Parse(root.Run("verify", "--json").Stdout).RootElement;
+        Assert.Contains(json.GetProperty("invalid_items").EnumerateArray(), f => f.ToString().Contains("last week"));
+    }
+
+    [Fact]
+    public void Verify_names_an_item_without_created()
+    {
+        using var root = new TempKnitRoot();
+        Init(root);
+        root.Run("add", "task", "x");
+        var item = ItemFixtures.FirstItemFile(root);
+        File.WriteAllText(item, Regex.Replace(File.ReadAllText(item), @"\ncreated:[^\n]*", ""));
+
+        var json = JsonDocument.Parse(root.Run("verify", "--json").Stdout).RootElement;
+
+        Assert.Contains(json.GetProperty("invalid_items").EnumerateArray(), f => f.ToString().Contains("missing 'created'"));
     }
 }
