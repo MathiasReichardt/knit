@@ -2,6 +2,7 @@ using Knit.Core.Config;
 using Knit.Core.Discovery;
 using Knit.Core.Domain;
 using Knit.Core.Frontmatter;
+using Knit.Core.IO;
 using Knit.Core.Paths;
 using Knit.Data;
 using Knit.WebApi.Contracts;
@@ -37,6 +38,7 @@ public static class DoctorEndpoints
                 logs.CreateLogger("Knit.WebApi.ItemCache").LogWarning(
                     "Item cache was stale for {Files}; replaced from the files", string.Join(", ", stale));
 
+            using var lockedReads = AtomicFile.RememberLockedReads();
             var invalidItems = RepoVerifier.ScanItemFiles(root, repo.Yaml);
             var strayFiles = RepoVerifier.ScanStrayFiles(root).Concat(RepoVerifier.ScanLooseFiles(repo.Store, root));
             var broken = RepoVerifier.Scan(repo.Store, root);

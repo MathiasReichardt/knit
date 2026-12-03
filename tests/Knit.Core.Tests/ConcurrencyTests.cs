@@ -319,6 +319,19 @@ public class ConcurrencyTests : IDisposable
     }
 
     [Fact]
+    public void A_live_knit_on_this_host_keeps_its_lock_however_long_it_runs()
+    {
+        // A process that was already running before a lock older than StaleAfter was taken.
+        var old = Process.GetProcesses().Select(p => (p.Id, Start: TryStart(p))).FirstOrDefault(p =>
+            p.Start is { } s && DateTime.UtcNow - s > RepoLock.StaleAfter * 2);
+        if (old.Start is null) return;
+        WriteLock(Environment.MachineName, old.Id, DateTimeOffset.UtcNow - RepoLock.StaleAfter - TimeSpan.FromSeconds(30));
+
+        var ex = Assert.Throws<WriteRefusedException>(() => RepoLock.Acquire(_root, "move", wait: TimeSpan.Zero));
+        Assert.Contains("If that knit hangs, end it", ex.Message);
+    }
+
+    [Fact]
     public void Another_hosts_lock_is_trusted_until_it_is_old()
     {
         WriteLock("some-other-host", 1, DateTimeOffset.UtcNow);
@@ -331,6 +344,14 @@ public class ConcurrencyTests : IDisposable
     private void WriteLock(string host, int pid, DateTimeOffset since) =>
         File.WriteAllText(RepoLock.PathFor(_root),
             $$"""{"host":"{{host}}","pid":{{pid}},"operation":"move","since":"{{since:O}}","token":"t"}""");
+
+    private static DateTime? TryStart(Process p)
+    {
+        try { return p.StartTime.ToUniversalTime(); }
+        catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception
+                                       or NotSupportedException) { return null; }
+        finally { p.Dispose(); }
+    }
 
     private static int DeadPid()
     {

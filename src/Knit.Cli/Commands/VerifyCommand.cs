@@ -5,6 +5,7 @@ using Knit.Core.Config;
 using Knit.Core.Discovery;
 using Knit.Core.Domain;
 using Knit.Core.Frontmatter;
+using Knit.Core.IO;
 using Knit.Data;
 using Knit.Data.StatusPage;
 using Spectre.Console;
@@ -36,6 +37,7 @@ public static class VerifyCommand
         {
             var json = parse.GetValue(GlobalOptions.Json);
             var strict = parse.GetValue(strictOpt);
+            using var lockedReads = AtomicFile.RememberLockedReads();
 
             var invalidItems = RepoVerifier.ScanItemFiles(ctx.Root, ctx.Yaml);
             var strayFiles = RepoVerifier.ScanStrayFiles(ctx.Root)

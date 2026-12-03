@@ -20,6 +20,25 @@ public static class AtomicFile
     // Covers what a reader without FileShare.Delete (an editor, a scanner) holds.
     private static readonly int[] RetryDelaysMs = [10, 25, 50, 100, 200, 400];
 
+    private static readonly AsyncLocal<HashSet<string>?> LockedReads = new();
+
+    /// <summary>
+    /// Until disposed, a file found locked after the retries is read once more
+    /// without them: a check that opens every file several times, such as
+    /// <c>knit verify</c>, would otherwise wait the retries at each open.
+    /// </summary>
+    public static IDisposable RememberLockedReads()
+    {
+        var previous = LockedReads.Value;
+        LockedReads.Value = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        return new Restore(() => LockedReads.Value = previous);
+    }
+
+    private sealed class Restore(Action undo) : IDisposable
+    {
+        public void Dispose() => undo();
+    }
+
     public static bool IsTemp(string path)
     {
         var name = Path.GetFileName(path);
@@ -211,6 +230,13 @@ public static class AtomicFile
                 else File.Move(temp, path);
                 return;
             }
+            // \\wsl$ and some SMB servers don't implement ReplaceFile at all; a
+            // replacing move does the same there, minus superseding an open reader.
+            catch (IOException ex) when (ReplaceUnsupported(ex) && File.Exists(temp))
+            {
+                MoveOver(temp, path);
+                return;
+            }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException
                                        && attempt < RetryDelaysMs.Length && File.Exists(temp))
             {
@@ -218,6 +244,27 @@ public static class AtomicFile
             }
         }
     }
+
+    private static void MoveOver(string temp, string path)
+    {
+        for (var attempt = 0; ; attempt++)
+        {
+            try
+            {
+                File.Move(temp, path, overwrite: true);
+                return;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException
+                                       && attempt < RetryDelaysMs.Length && File.Exists(temp))
+            {
+                Thread.Sleep(RetryDelaysMs[attempt]);
+            }
+        }
+    }
+
+    // ERROR_INVALID_FUNCTION, ERROR_NOT_SUPPORTED, ERROR_INVALID_PARAMETER: retrying can't help.
+    private static bool ReplaceUnsupported(Exception ex) =>
+        OperatingSystem.IsWindows() && ex is IOException && (ex.HResult & 0xFFFF) is 1 or 50 or 87;
 
     // The existence test and the create are one step: MoveFileEx without
     // REPLACE_EXISTING on Windows, a no-replace rename on Unix.
@@ -260,7 +307,12 @@ public static class AtomicFile
             }
             catch (IOException ex) when (IsLocked(ex))
             {
-                if (attempt >= RetryDelaysMs.Length) throw new FileLockedException(path, ex);
+                var locked = LockedReads.Value;
+                if (attempt >= RetryDelaysMs.Length || locked?.Contains(Path.GetFullPath(path)) == true)
+                {
+                    locked?.Add(Path.GetFullPath(path));
+                    throw new FileLockedException(path, ex);
+                }
                 Thread.Sleep(RetryDelaysMs[attempt]);
             }
             catch (FileNotFoundException) when (NotUtf8FileException.HasUnspellableName(path))

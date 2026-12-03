@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text.Json;
 using Knit.Cli.Output;
 
@@ -674,10 +675,13 @@ public class MoveVerifyRelinkTests
         var doc = Path.Combine(root.Path, ".knit", "kb", "docs", "locked.md");
 
         string stdout;
+        var clock = Stopwatch.StartNew();
         using (new FileStream(item, FileMode.Open, FileAccess.Read, FileShare.None))
         using (new FileStream(doc, FileMode.Open, FileAccess.Read, FileShare.None))
             stdout = root.Run("verify", "--json").Stdout;
 
+        // Each locked file waits the read retries once, not at every scan that opens it.
+        Assert.True(clock.Elapsed < TimeSpan.FromSeconds(5), $"verify took {clock.Elapsed}");
         var json = JsonDocument.Parse(stdout).RootElement;
         Assert.Contains(json.GetProperty("invalid_items").EnumerateArray(), f => f.ToString().Contains("unreadable"));
         Assert.Contains(json.GetProperty("stray_files").EnumerateArray(),
