@@ -39,7 +39,7 @@
     "@tanstack/react-router": "^1.170.16",
     "@types/dompurify": "^3.0.5",
     "codemirror": "^6.0.2",
-    "dompurify": "^3.4.11",
+    "dompurify": "^3.5.1",
     "lucide-react": "^1.21.0",
     "marked": "^18.0.5",
     "mermaid": "^11.17.2",
