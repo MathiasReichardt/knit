@@ -112,26 +112,17 @@ public static class ContextCommand
             var sourceDir = sourceFile is null ? ctx.Store.ItemsDir : Path.GetDirectoryName(sourceFile)!;
             var absolute = Path.GetFullPath(Path.Combine(sourceDir, r.TargetPath));
 
-            // Repo content names the target: read it only inside kb/ and never
-            // through a symlink, so `../../..` or a link can't pull an outside
-            // file or a network path into the agent's context.
-            var kbDir = Path.GetFullPath(Knit.Core.Kb.KbLayout.KbDir(ctx.Root));
-            var exists = PathContainment.IsContained(kbDir, absolute)
+            // Repo content names the target: read it only inside kb/, designs/ or
+            // projects/ and never through a symlink, so `../../..` or a link can't
+            // pull an outside file or a network path into the agent's context.
+            var bucket = BucketOf(ctx.Root, absolute);
+            var exists = bucket is not null
                 && !PathContainment.HasSymlinkBelow(Path.GetFullPath(ctx.Root), absolute)
                 && File.Exists(absolute)
                 && PathIdentity.ExistsAsSpelled(sourceDir, r.TargetPath);
-            string? bucket = null;
             string? title = null;
             string? summary = null;
             string? url = null;
-
-            var rel = Path.GetRelativePath(Knit.Core.Kb.KbLayout.KbDir(ctx.Root), absolute)
-                .Replace('\\', '/');
-            if (!rel.StartsWith("..", StringComparison.Ordinal))
-            {
-                var seg = rel.Split('/').FirstOrDefault();
-                if (!string.IsNullOrEmpty(seg)) bucket = SingularizeBucket(seg);
-            }
 
             if (exists)
             {
@@ -158,6 +149,18 @@ public static class ContextCommand
                 InheritedFromShort: ShortInherit(r.InheritedFrom)));
         }
         return result;
+    }
+
+    private static string? BucketOf(string root, string absolute)
+    {
+        var kbDir = Path.GetFullPath(Knit.Core.Kb.KbLayout.KbDir(root));
+        if (PathContainment.IsContained(kbDir, absolute))
+            return SingularizeBucket(Path.GetRelativePath(kbDir, absolute).Replace('\\', '/').Split('/')[0]);
+        if (PathContainment.IsContained(Path.GetFullPath(Knit.Core.Designs.DesignsLayout.DesignsDir(root)), absolute))
+            return Bucket.Design.ToWire();
+        if (PathContainment.IsContained(Path.GetFullPath(Knit.Core.Projects.ProjectsLayout.ProjectsDir(root)), absolute))
+            return Bucket.Project.ToWire();
+        return null;
     }
 
     private static string? SingularizeBucket(string folder) =>

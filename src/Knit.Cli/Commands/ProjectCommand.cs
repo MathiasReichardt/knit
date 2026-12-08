@@ -37,7 +37,7 @@ public static class ProjectCommand
         var yesOpt = new Option<bool>("--yes") { Aliases = { "-y" }, Description = "Skip the confirmation prompt" };
         var scrubOpt = new Option<bool>("--scrub-links")
         {
-            Description = "Also remove back-references pointing here (Milestone rows, relation links). Default: leave dangling",
+            Description = "Also remove back-references pointing here (Milestone and KB ref rows, relation links). Default: leave dangling",
         };
         c.Arguments.Add(slugArg);
         c.Options.Add(yesOpt);

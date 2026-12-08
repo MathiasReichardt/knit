@@ -31,7 +31,8 @@ knit link <item-id> --kb-ref doc:architecture --note "guides the rewrite"
 ```
 
 Idempotent — re-adding the same target updates the row in place. Remove
-with `knit unlink <item-id> doc:architecture`.
+with `knit unlink <item-id> doc:architecture`. `--kb-ref` also takes
+`design:<slug>` and `project:<slug>`; `design archive` repoints the row.
 
 ## Notes
 

@@ -1607,7 +1607,7 @@ public static class RepoVerifier
     /// <summary>
     /// Best-effort relink candidate for a broken <c>## Links</c> target:
     /// extract a uuid from the old path and find a current item with the
-    /// same id, else match a KB artifact by basename. Returns the new
+    /// same id, else match a KB artifact or design doc by basename. Returns the new
     /// (source-relative) target string or null when ambiguous / missing.
     /// Mirrors <c>knit relink</c>.
     /// </summary>
@@ -1630,6 +1630,8 @@ public static class RepoVerifier
         }
         var basename = Path.GetFileName(targetPath);
         var matches = KbLayout.EnumerateArtifactFiles(root)
+            .Concat(DesignsLayout.ActiveDesignDocs(root))
+            .Concat(DesignsLayout.CompletedDesignDocs(root))
             .Where(f => string.Equals(Path.GetFileName(f), basename, StringComparison.OrdinalIgnoreCase))
             .ToList();
         if (matches.Count == 1)

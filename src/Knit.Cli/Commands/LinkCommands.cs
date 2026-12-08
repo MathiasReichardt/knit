@@ -17,7 +17,7 @@ public static class LinkCommands
         var parentOpt = new Option<string?>("--parent") { Description = "Set parent" };
         var relatedOpt = new Option<string?>("--related") { Description = "Add 'related' link" };
         var blocksOpt = new Option<string?>("--blocks") { Description = "Add 'blocks' link (this item blocks target)" };
-        var kbRefOpt = new Option<string?>("--kb-ref") { Description = "Add 'KB ref' row pointing at a KB entry (e.g. doc:architecture, adr:0007, feature:auth)" };
+        var kbRefOpt = new Option<string?>("--kb-ref") { Description = "Add 'KB ref' row pointing at a KB entry, design or project doc (e.g. doc:architecture, adr:0007, design:web-ui, project:shop)" };
         var milestoneOpt = new Option<string?>("--milestone") { Description = "Set the 'Milestone' row (replacing any existing one): <slug> resolves within the item's own project, <project>/<slug> addresses any project" };
         var branchOpt = new Option<string?>("--branch") { Description = "Add a 'Branch' row — the git branch this work lives on (stored as written; knit never checks git)" };
         var repoOpt = new Option<string?>("--repo") { Description = "Add a 'Repo' row — a declared mount name, a directory, or a git URL" };
@@ -99,7 +99,7 @@ public static class LinkCommands
                 if (parseResult.IsError) return KbCommand.RefParseError(ctx, kbRef, parseResult, json);
                 var r = parseResult.GetValueOrThrow();
                 if (r.Bucket == Bucket.Item)
-                    return Out.Error("--kb-ref expects a KB bucket (adr, doc, feature, log, idea, source); use --parent / --related / --blocks for item links", ErrorCode.BadArgument, json);
+                    return Out.Error("--kb-ref expects a KB, design or project ref (adr, doc, feature, log, idea, source, design, project); use --parent / --related / --blocks for item links", ErrorCode.BadArgument, json);
                 var resolveResult = RefResolver.Resolve(r, ctx.Root);
                 var resolved = resolveResult.GetValueOrThrow();
                 if (!resolved.Exists)
@@ -153,7 +153,7 @@ public static class LinkCommands
     {
         var cmd = new Command("unlink", "Remove a link from an item to another item or KB entry");
         var idArg = new Argument<string>("id");
-        var targetArg = new Argument<string>("target") { Description = "Target id, 'parent' to clear parent, a KB ref like doc:architecture, or a milestone (<slug> or <project>/<slug>)" };
+        var targetArg = new Argument<string>("target") { Description = "Target id, 'parent' to clear parent, a KB ref like doc:architecture or design:web-ui, or a milestone (<slug> or <project>/<slug>)" };
         cmd.Arguments.Add(idArg);
         cmd.Arguments.Add(targetArg);
         cmd.SetRepoAction((ctx, parse) =>

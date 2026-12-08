@@ -105,7 +105,7 @@ public class KbRefLinkTests
         {
             var r = root.Run("link", id, "--kb-ref", $"item:{id}", "--json");
             Assert.NotEqual(0, r.ExitCode);
-            Assert.Contains("KB bucket", r.Stderr);
+            Assert.Contains("expects a KB, design or project ref", r.Stderr);
         }
     }
 
@@ -149,6 +149,81 @@ public class KbRefLinkTests
             Assert.DoesNotContain("doc:Architecture", unlinked);
         }
     }
+
+    [Fact]
+    public void A_kbref_row_can_point_at_a_design_or_a_project_doc()
+    {
+        var (root, id) = BuildItemAndKb();
+        using (root)
+        {
+            Assert.Equal(0, root.Run("design", "new", "web-ui", "--title", "Web UI").ExitCode);
+            Assert.Equal(0, root.Run("project", "new", "shop", "--title", "Shop").ExitCode);
+            Assert.Equal(0, root.Run("link", id, "--kb-ref", "design:web-ui").ExitCode);
+            Assert.Equal(0, root.Run("link", id, "--kb-ref", "project:shop").ExitCode);
+
+            var content = File.ReadAllText(ItemFile(root, id));
+            Assert.Contains("[design:web-ui](../designs/web-ui-design.md)", content);
+            Assert.True(content.Contains("[project:shop](../projects/shop/readme.md)"), content);
+            var verify = root.Run("verify");
+            Assert.True(verify.ExitCode == 0, verify.Stdout + verify.Stderr);
+
+            var ctx = root.Run("context", id, "--json");
+            Assert.Equal(0, ctx.ExitCode);
+            Assert.DoesNotContain("file not found", ctx.Stderr);
+            var buckets = JsonDocument.Parse(ctx.Stdout).RootElement.GetProperty("kb_refs").EnumerateArray()
+                .Select(r => r.GetProperty("bucket").GetString()).ToList();
+            Assert.Equal(["design", "project"], buckets);
+
+            Assert.Equal(0, root.Run("unlink", id, "design:web-ui").ExitCode);
+            Assert.DoesNotContain("design:web-ui", File.ReadAllText(ItemFile(root, id)));
+        }
+    }
+
+    [Fact]
+    public void Design_archive_repoints_kbref_rows_and_project_delete_scrubs_them()
+    {
+        var (root, id) = BuildItemAndKb();
+        using (root)
+        {
+            Assert.Equal(0, root.Run("design", "new", "web-ui").ExitCode);
+            Assert.Equal(0, root.Run("project", "new", "shop").ExitCode);
+            Assert.Equal(0, root.Run("link", id, "--kb-ref", "design:web-ui").ExitCode);
+            Assert.Equal(0, root.Run("link", id, "--kb-ref", "project:shop").ExitCode);
+
+            Assert.Equal(0, root.Run("design", "archive", "web-ui").ExitCode);
+            var archived = File.ReadAllText(ItemFile(root, id));
+            Assert.True(archived.Contains("[design:web-ui](../designs/completed/web-ui/web-ui-design.md)"), archived);
+
+            Assert.Equal(0, root.Run("project", "delete", "shop", "--yes", "--scrub-links").ExitCode);
+            Assert.DoesNotContain("project:shop", File.ReadAllText(ItemFile(root, id)));
+            var verify = root.Run("verify");
+            Assert.True(verify.ExitCode == 0, verify.Stdout + verify.Stderr);
+        }
+    }
+
+    [Fact]
+    public void Relink_repoints_a_kbref_row_to_a_design_moved_by_hand()
+    {
+        var (root, id) = BuildItemAndKb();
+        using (root)
+        {
+            Assert.Equal(0, root.Run("design", "new", "web-ui").ExitCode);
+            Assert.Equal(0, root.Run("link", id, "--kb-ref", "design:web-ui").ExitCode);
+            var designs = Path.Combine(root.Path, ".knit", "designs");
+            Directory.CreateDirectory(Path.Combine(designs, "completed", "web-ui"));
+            File.Move(Path.Combine(designs, "web-ui-design.md"), Path.Combine(designs, "completed", "web-ui", "web-ui-design.md"));
+            Assert.NotEqual(0, root.Run("verify").ExitCode);
+
+            Assert.Equal(0, root.Run("relink", "--non-interactive").ExitCode);
+            Assert.Contains("(../designs/completed/web-ui/web-ui-design.md)", File.ReadAllText(ItemFile(root, id)));
+            var verify = root.Run("verify");
+            Assert.True(verify.ExitCode == 0, verify.Stdout + verify.Stderr);
+        }
+    }
+
+    // `project new` adds a project item, so the first item file isn't the task.
+    private static string ItemFile(TempKnitRoot root, string id) =>
+        ItemFixtures.AllItemFiles(root).Single(f => ItemFixtures.EntryName(f).StartsWith(id, StringComparison.Ordinal));
 
     [Fact]
     public void Unlink_removes_kbref_row()

@@ -86,7 +86,7 @@ public static class ItemLinkCommentEndpoints
                 var kbRef = parsed.GetValueOrThrow();
                 if (kbRef.Bucket == Bucket.Item)
                     return Problem(400, "invalid_target",
-                        "kb-ref expects a KB bucket (adr, doc, feature, log, idea, source)");
+                        "kb-ref expects a KB, design or project ref (adr, doc, feature, log, idea, source, design, project)");
                 var resolved = RefResolver.Resolve(kbRef, options.RootPath).GetValueOrThrow();
                 if (!resolved.Exists)
                     return Problem(404, "kb_target_not_found",

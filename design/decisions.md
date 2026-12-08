@@ -255,6 +255,13 @@ State mutators append nothing to `## Comments`.
 - **Why:** relevance is per-link context the target can't know — two items cite the same ADR for different reasons.
 - **Rejected:** note on the target file; note as an item comment (loses its binding on rename).
 
+### A `KB ref` row may target a design or a project doc, not only a KB entry
+`link --kb-ref design:<slug>` / `project:<slug>` writes the same row; `design archive` repoints it, `project delete
+--scrub-links` strips it.
+- **Why:** designs and projects are already ref targets everywhere else (prose, `design:` / `project:` fields, ADR
+  `origin:`); a Links row is the one place an item records what it depends on, so it takes them too.
+- **Rejected:** a separate rel per target kind (same row, same handling, more surface).
+
 ### `agent_skills` and KB refs are set per item and unioned up the parent chain
 `knit context` merges them from every ancestor; set once on the feature / epic, tasks inherit.
 - **Why:** the skills an item needs vary per work item, so per-item beats one project setting.

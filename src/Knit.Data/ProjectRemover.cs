@@ -12,8 +12,8 @@ namespace Knit.Data;
 /// children (clears their parent so they surface at root) rather than
 /// cascading the subtree — a root-level item is a valid, first-class state.
 /// Deeper descendants keep their parent (only the direct children re-root).
-/// Back-references pointing at the project — <c>Milestone</c> rows targeting
-/// its sub-docs and relation rows targeting the item — are left <em>dangling</em>
+/// Back-references pointing at the project — <c>Milestone</c> and <c>KB ref</c> rows targeting
+/// its docs and relation rows targeting the item — are left <em>dangling</em>
 /// by default (matching <c>knit delete</c> and the "nothing vanishes"
 /// verify/doctor invariant); pass <c>scrubLinks</c> to actively remove them.
 /// Shared by the CLI (<c>knit project delete</c>) and the web
@@ -125,30 +125,34 @@ public static class ProjectRemover
             // The project item is deleted with the project; its own rows can't dangle.
             if (projectItemId is not null && string.Equals(item.Id, projectItemId, StringComparison.Ordinal))
                 continue;
-            var hasMilestone = item.MilestoneRows.Any(r =>
-                LinkPath.MilestoneFromTarget(r.TargetPath) is { } id
-                && string.Equals(id.Project, slug, StringComparison.Ordinal));
+            var intoFolder = item.LinkRows.Any(r => IntoFolder(r, slug));
             // Parent rows targeting the project item belong to direct children
             // (re-rooted by detach), so they are not counted as dangling.
             var hasRelation = projectItemId is not null && item.LinkRows.Any(r =>
                 r.Rel != LinkRel.Parent
                 && string.Equals(LinkPath.ItemIdFromTarget(r.TargetPath), projectItemId, StringComparison.Ordinal));
-            if (hasMilestone || hasRelation) yield return item;
+            if (intoFolder || hasRelation) yield return item;
         }
     }
 
     private static IReadOnlyList<LinkRow> ScrubRows(IReadOnlyList<LinkRow> rows, string? projectItemId, string slug) =>
         rows.Where(r =>
         {
-            if (r.Rel == LinkRel.Milestone
-                && LinkPath.MilestoneFromTarget(r.TargetPath) is { } id
-                && string.Equals(id.Project, slug, StringComparison.Ordinal))
-                return false;
+            if (IntoFolder(r, slug)) return false;
             if (projectItemId is not null && r.Rel != LinkRel.Parent
                 && string.Equals(LinkPath.ItemIdFromTarget(r.TargetPath), projectItemId, StringComparison.Ordinal))
                 return false;
             return true;
         }).ToList();
+
+    // A Milestone row or a KB ref row to the project doc: both die with the folder.
+    private static bool IntoFolder(LinkRow r, string slug) => r.Rel switch
+    {
+        LinkRel.Milestone => LinkPath.MilestoneFromTarget(r.TargetPath) is { } id
+            && string.Equals(id.Project, slug, StringComparison.Ordinal),
+        LinkRel.KbRef => string.Equals(LinkPath.ProjectFromTarget(r.TargetPath), slug, StringComparison.Ordinal),
+        _ => false,
+    };
 
     private static (bool Deleted, int Milestones, int Files) DeleteFolder(string root, string slug)
     {

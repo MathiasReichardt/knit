@@ -43,8 +43,8 @@ public static class LinkPath
 
     /// <summary>
     /// True when <paramref name="targetPath"/> is shaped like a sibling item
-    /// target (a <c>.md</c> path, not under
-    /// <c>kb/</c>) — regardless of whether the extracted id is valid. Lets the
+    /// target (a <c>.md</c> path, not under <c>kb/</c>, <c>designs/</c> or
+    /// <c>projects/</c>) — regardless of whether the extracted id is valid. Lets the
     /// verifier distinguish "meant to be an item link but malformed id" from
     /// "not an item link at all".
     /// </summary>
@@ -55,8 +55,23 @@ public static class LinkPath
         if (!norm.EndsWith(".md", StringComparison.OrdinalIgnoreCase)) return false;
         foreach (var seg in norm.Split('/'))
             if (string.Equals(seg, "kb", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(seg, "designs", StringComparison.OrdinalIgnoreCase)
                 || string.Equals(seg, "projects", StringComparison.OrdinalIgnoreCase)) return false;
         return true;
+    }
+
+    /// <summary>
+    /// The project slug of a relative target path into a project doc folder
+    /// (<c>.../projects/&lt;project&gt;/...</c>), or null.
+    /// </summary>
+    public static string? ProjectFromTarget(string targetPath)
+    {
+        if (string.IsNullOrEmpty(targetPath)) return null;
+        var segs = targetPath.Replace('\\', '/').Split('/');
+        for (var i = 0; i + 2 < segs.Length; i++)
+            if (string.Equals(segs[i], "projects", StringComparison.OrdinalIgnoreCase))
+                return segs[i + 1];
+        return null;
     }
 
     /// <summary>

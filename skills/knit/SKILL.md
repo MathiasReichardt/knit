@@ -473,7 +473,7 @@ Rel vocabulary:
 - `Blocked by` — target blocks this file.
 - `Related` — non-directional reference.
 - `Subtasks` — child items (derived; usually written by tooling).
-- `KB ref` — link from an item to a KB entry.
+- `KB ref` — link from an item to a KB entry, design or project doc.
 - `Milestone` — the delivery boundary this item aims at.
 - `Branch` / `Repo` / `PR` / `Commit` — work that lives outside the repo:
   a git branch, a repository (a declared mount, a directory, or a git URL),

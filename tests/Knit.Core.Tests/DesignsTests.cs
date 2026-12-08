@@ -64,7 +64,7 @@ public class DesignsTests : IDisposable
     {
         var source = DesignsLayout.DesignDocPath(_root, "user-mgmt");
         File.WriteAllText(source, "design content");
-        var result = DesignArchive.MoveToCompleted(_root, "user-mgmt", "1", Prose);
+        var result = DesignArchive.MoveToCompleted(_root, "user-mgmt", "1", Prose, new Knit.Data.KbRefRewriter(new Knit.Data.ItemStore(_root)));
         Assert.False(result.IsError);
         var dest = result.GetValueOrThrow().Path;
         Assert.EndsWith(Path.Combine("user-mgmt", "1-design.md"), dest);
@@ -75,7 +75,7 @@ public class DesignsTests : IDisposable
     [Fact]
     public void Archive_errors_when_source_missing()
     {
-        var result = DesignArchive.MoveToCompleted(_root, "ghost", "1", Prose);
+        var result = DesignArchive.MoveToCompleted(_root, "ghost", "1", Prose, new Knit.Data.KbRefRewriter(new Knit.Data.ItemStore(_root)));
         Assert.True(result.IsError);
     }
 }

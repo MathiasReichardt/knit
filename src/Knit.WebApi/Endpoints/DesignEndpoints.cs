@@ -138,7 +138,8 @@ public static class DesignEndpoints
             var oldPath = DesignsLayout.DesignDocPath(options.RootPath, slug);
             var repo = new RepoServices(options);
             var result = DesignArchive.MoveToCompleted(
-                options.RootPath, slug, cycle, new Knit.Data.ProseRefRewriter(repo.Store, options.RootPath));
+                options.RootPath, slug, cycle, new Knit.Data.ProseRefRewriter(repo.Store, options.RootPath),
+                new Knit.Data.KbRefRewriter(repo.Store));
             if (result.IsError) return FromError(result.GetErrorOrDefault()!);
             var v = result.GetValueOrThrow();
             return Results.Json(new DesignArchiveResultDto(

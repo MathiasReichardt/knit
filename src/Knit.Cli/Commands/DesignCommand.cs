@@ -278,7 +278,7 @@ public static class DesignCommand
             var slug = parse.GetValue(slugArg)!;
             var cycle = parse.GetValue(cycleOpt) ?? slug;
             var result = DesignArchive.MoveToCompleted(
-                ctx.Root, slug, cycle, new Knit.Data.ProseRefRewriter(ctx.Store, ctx.Root));
+                ctx.Root, slug, cycle, new Knit.Data.ProseRefRewriter(ctx.Store, ctx.Root), new Knit.Data.KbRefRewriter(ctx.Store));
             if (result.IsError)
             {
                 var err = result.GetErrorOrDefault()!;
@@ -296,12 +296,16 @@ public static class DesignCommand
                     w.WriteStartArray("files_relinked");
                     foreach (var f in v.FilesRelinked) w.WriteStringValue(f);
                     w.WriteEndArray();
+                    w.WriteStartArray("items_rewritten");
+                    foreach (var id in v.ItemsRelinked) w.WriteStringValue(id);
+                    w.WriteEndArray();
                     w.WriteEndObject();
                 }
                 Console.WriteLine(System.Text.Encoding.UTF8.GetString(stream.ToArray()));
                 return 0;
             }
             var proseNote = v.FilesRelinked.Count > 0 ? $" [dim](repointed links in {v.FilesRelinked.Count} file(s))[/]" : "";
+            if (v.ItemsRelinked.Count > 0) proseNote += $" [dim](repointed KB ref rows in {v.ItemsRelinked.Count} item(s))[/]";
             AnsiConsole.MarkupLine($"[green]archived[/] {Markup.Escape(slug)} [dim]→ {Markup.Escape(v.Path)}[/]{proseNote}");
             return 0;
         });
