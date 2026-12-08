@@ -131,6 +131,23 @@ public class ProjectDocCliTests
         Assert.True(File.Exists(ProjectFile(root, "relaunch", "design-specs", "detail.md")));
     }
 
+    // Git on a folding volume doesn't see a case-only rename made on disk, so
+    // the rewritten links would break on Linux: the refusal names `git mv`.
+    [Fact]
+    public void A_case_only_rename_on_a_folding_volume_points_to_git_mv()
+    {
+        using var root = Init();
+        Assert.Equal(0, root.Run("project", "new", "relaunch").ExitCode);
+        File.WriteAllText(ProjectFile(root, "relaunch", "Notes.md"), "# Notes\n");
+        if (!File.Exists(ProjectFile(root, "relaunch", "notes.md"))) return;
+
+        var r = root.Run("project", "doc", "rename", "relaunch", "Notes.md", "notes.md");
+
+        Assert.NotEqual(0, r.ExitCode);
+        Assert.Contains("git mv .knit/projects/relaunch/Notes.md .knit/projects/relaunch/notes.md", r.Stderr);
+        Assert.True(File.Exists(ProjectFile(root, "relaunch", "Notes.md")));
+    }
+
     [Fact]
     public void Project_doc_rename_rejects_reserved_destination_and_missing_source()
     {

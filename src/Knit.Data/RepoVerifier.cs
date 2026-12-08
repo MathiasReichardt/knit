@@ -1288,7 +1288,7 @@ public static class RepoVerifier
         var covering = MountResolver.FindCovering(root, config, fullPath);
         if (covering.Count > 0)
             return covering.All(m => m.Resolves) ? TargetScope.Judged : TargetScope.MachineState;
-        return IsUnder(Path.GetFullPath(root), fullPath) ? TargetScope.Judged : TargetScope.OutsideRepo;
+        return PathContainment.IsContained(Path.GetFullPath(root), fullPath) ? TargetScope.Judged : TargetScope.OutsideRepo;
     }
 
     internal static readonly Regex CodeSpanRe = new(@"`([^`\n]+)`", RegexOptions.Compiled);
@@ -1414,6 +1414,20 @@ public static class RepoVerifier
             d.Ref is { Bucket: Bucket.Item } r && string.Equals(r.Slug, prefix, StringComparison.OrdinalIgnoreCase)
                 ? d.WithRef(new Ref(Bucket.Item, fullId))
                 : null);
+        if (changed) AtomicFile.WriteAllText(sourcePath, string.Join('\n', lines));
+        return changed;
+    }
+
+    /// <summary>
+    /// <c>relink</c> repair for a <see cref="ProseRefReasons.CaseMismatch"/>
+    /// finding: rewrite every scanned occurrence of <paramref name="written"/>
+    /// to <paramref name="onDisk"/>. Returns true when the file changed.
+    /// </summary>
+    public static bool ApplyRefCaseRepair(string sourcePath, string written, string onDisk)
+    {
+        if (!DocRef.TryParse(onDisk, out var next)) return false;
+        var lines = AtomicFile.ReadAllText(sourcePath).Split('\n');
+        var changed = RewriteRefs(lines, d => d.ToString() == written ? next : null);
         if (changed) AtomicFile.WriteAllText(sourcePath, string.Join('\n', lines));
         return changed;
     }
@@ -1603,6 +1617,10 @@ public static class RepoVerifier
         var slashed = targetPath.Replace('\\', '/');
         if (slashed != targetPath && LinkTargetExists(root, sourceDir, slashed)) return slashed;
         targetPath = slashed;
+        // Only the letter case is off: the file as spelled on disk is the one meant.
+        if (PathIdentity.Folded(sourceDir, targetPath) is { } folded && folded != targetPath
+            && LinkTargetExists(root, sourceDir, folded))
+            return folded;
         var hintId = LinkPath.ItemIdFromTarget(targetPath);
         if (hintId is not null)
         {
@@ -1682,16 +1700,8 @@ public static class RepoVerifier
     private static bool LinkTargetExists(string root, string baseDir, string relative)
     {
         var abs = Path.GetFullPath(Path.Combine(baseDir, relative));
-        return (!NetworkPath.Is(abs) || IsUnder(Path.GetFullPath(root), abs))
+        return (!NetworkPath.Is(abs) || PathContainment.IsContained(Path.GetFullPath(root), abs))
             && File.Exists(abs) && PathIdentity.ExistsAsSpelled(baseDir, relative);
-    }
-
-    private static bool IsUnder(string root, string candidate)
-    {
-        var sep = Path.DirectorySeparatorChar.ToString();
-        var rootWithSep = root.EndsWith(sep, StringComparison.Ordinal) ? root : root + sep;
-        var cmp = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
-        return candidate.StartsWith(rootWithSep, cmp) || string.Equals(candidate, root, cmp);
     }
 
     private static (string fm, string body) SplitFrontmatter(string content)

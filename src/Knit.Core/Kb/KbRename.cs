@@ -59,20 +59,22 @@ public static class KbRename
         if (!oldResolved.Exists)
             return OperationResult<KbRenameResult>.Error(KnitError.NotFound($"unresolved ref {oldRef}"));
 
-        var newResolved = RefResolver.Resolve(newRef, repoRoot).GetValueOrThrow();
-        if (newResolved.Exists)
-            return OperationResult<KbRenameResult>.Error(KnitError.Conflict($"target {newRef} already exists at {newResolved.Path}"));
-
         var oldPath = oldResolved.Path;
-        var changedItems = new List<string>();
-        // old→new ref pairs (parent + every sub-doc) for the frontmatter-ref
-        // rewrite — KB entries reference each other by ref, not by path.
-        var renamePairs = new List<(Ref Old, Ref New)> { (oldRef, newRef) };
-
         var isFolderForm = oldRef.Bucket.AllowsGrowToFolder() && DocFolder.IsFolderForm(oldPath);
         var newPath = isFolderForm
             ? Path.Combine(KbLayout.BucketDir(repoRoot, oldRef.Bucket), normSlug, DocFolder.ReadmeFileName)
             : KbLayout.FilePath(repoRoot, newRef);
+
+        var newResolved = RefResolver.Resolve(newRef, repoRoot).GetValueOrThrow();
+        if (newResolved.Exists)
+            return OperationResult<KbRenameResult>.Error(
+                (newResolved.Path == oldPath ? DocFolderMove.CaseOnly(repoRoot, oldPath, newPath) : null)
+                ?? KnitError.Conflict($"target {newRef} already exists at {newResolved.Path}"));
+
+        var changedItems = new List<string>();
+        // old→new ref pairs (parent + every sub-doc) for the frontmatter-ref
+        // rewrite — KB entries reference each other by ref, not by path.
+        var renamePairs = new List<(Ref Old, Ref New)> { (oldRef, newRef) };
 
         // The shared core moves the flat file / whole folder and returns each
         // sub-doc's old→new path + slug-relative suffix; KB layers its ref

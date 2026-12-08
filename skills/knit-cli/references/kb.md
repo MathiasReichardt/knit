@@ -34,6 +34,9 @@ Besides `KB ref` rows in items, `kb rename` rewrites:
 A ref spelled any other way — a short ADR
 number, a path in plain text — is not found; `knit verify` flags what is left.
 
+A rename that only changes letter case is refused (so is `project doc rename`'s):
+run the `git mv` the error names, then `knit relink`.
+
 ## Deleting a KB entry — `knit kb delete`
 
 Don't `rm` a KB file/folder — incoming `KB ref` rows in items break

@@ -15,6 +15,8 @@ public class RefResolverTests : IDisposable
         Directory.CreateDirectory(Path.Combine(_root, ".knit", "kb", "logs"));
         Directory.CreateDirectory(Path.Combine(_root, ".knit", "items"));
         Directory.CreateDirectory(Path.Combine(_root, ".knit", "designs", "completed", "old-cycle"));
+        Directory.CreateDirectory(Path.Combine(_root, ".knit", "projects", "shop"));
+        File.WriteAllText(Path.Combine(_root, ".knit", "projects", "shop", "readme.md"), "x");
 
         File.WriteAllText(Path.Combine(_root, ".knit", "designs", "web-ui-design.md"), "x");
         File.WriteAllText(Path.Combine(_root, ".knit", "designs", "completed", "old-cycle", "m1a-design.md"), "x");
@@ -41,23 +43,36 @@ public class RefResolverTests : IDisposable
             RefResolver.Resolve(new Ref(Bucket.Adr, "0007-UTC-timestamps"), _root).GetValueOrThrow().Ref);
     }
 
+    // KB folders fold like file names on every OS, so verify reads a mis-cased
+    // ref the same everywhere: case_mismatch, not unresolved on Linux only.
     [Fact]
-    public void A_ref_found_by_case_folding_resolves_to_the_path_as_the_files_spell_it()
+    public void A_kb_ref_found_by_case_folding_resolves_to_the_path_as_the_files_spell_it_on_every_os()
     {
-        var mixed = Path.Combine(_root, ".knit", "kb", "docs", "Security", "Threat-Model.md");
-        if (!File.Exists(mixed)) return;
-
         var doc = RefResolver.Resolve(new Ref(Bucket.Doc, "Security/Threat-Model"), _root).GetValueOrThrow();
         Assert.Equal(new Ref(Bucket.Doc, "security/threat-model"), doc.Ref);
         Assert.EndsWith(Path.Combine("docs", "security", "threat-model.md"), doc.Path, StringComparison.Ordinal);
 
         var folder = RefResolver.Resolve(new Ref(Bucket.Feature, "User-Mgmt"), _root).GetValueOrThrow();
+        Assert.True(folder.Exists);
         Assert.Equal(new Ref(Bucket.Feature, "user-mgmt"), folder.Ref);
         Assert.EndsWith(Path.Combine("user-mgmt", "readme.md"), folder.Path, StringComparison.Ordinal);
+    }
 
-        var design = RefResolver.Resolve(new Ref(Bucket.Design, "Old-Cycle"), _root).GetValueOrThrow();
-        Assert.Equal(new Ref(Bucket.Design, "old-cycle"), design.Ref);
-        Assert.EndsWith(Path.Combine("old-cycle", "m1a-design.md"), design.Path, StringComparison.Ordinal);
+    [Fact]
+    public void A_design_or_project_ref_found_by_case_folding_resolves_to_the_path_as_the_files_spell_it_on_every_os()
+    {
+        var archived = RefResolver.Resolve(new Ref(Bucket.Design, "Old-Cycle"), _root).GetValueOrThrow();
+        Assert.Equal(new Ref(Bucket.Design, "old-cycle"), archived.Ref);
+        Assert.EndsWith(Path.Combine("old-cycle", "m1a-design.md"), archived.Path, StringComparison.Ordinal);
+
+        var active = RefResolver.Resolve(new Ref(Bucket.Design, "Web-UI"), _root).GetValueOrThrow();
+        Assert.Equal(new Ref(Bucket.Design, "web-ui"), active.Ref);
+        Assert.EndsWith("web-ui-design.md", active.Path, StringComparison.Ordinal);
+
+        var project = RefResolver.Resolve(new Ref(Bucket.Project, "Shop"), _root).GetValueOrThrow();
+        Assert.True(project.Exists);
+        Assert.Equal(new Ref(Bucket.Project, "shop"), project.Ref);
+        Assert.EndsWith(Path.Combine("shop", "readme.md"), project.Path, StringComparison.Ordinal);
     }
 
     [Fact]

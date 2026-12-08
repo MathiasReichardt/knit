@@ -9,9 +9,13 @@ namespace Knit.Core.Paths;
 /// </summary>
 public static class PathContainment
 {
-    /// <summary>How the platform compares path names: on Linux <c>README.md</c> and <c>readme.md</c> are two files.</summary>
+    /// <summary>
+    /// How the platform's default volume compares path names: on Linux
+    /// <c>README.md</c> and <c>readme.md</c> are two files, on NTFS and APFS
+    /// one. A case-sensitive APFS volume is rare enough to read as the default.
+    /// </summary>
     public static StringComparison NameComparison =>
-        OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+        OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
 
     public static bool IsContained(string root, string candidate)
     {

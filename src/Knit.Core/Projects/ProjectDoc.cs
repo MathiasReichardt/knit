@@ -140,7 +140,9 @@ public static class ProjectDoc
 
         var destFolder = DocFolder.IsFolderForm(oldFull) ? Path.GetDirectoryName(destForm)! : destForm;
         if (File.Exists(destForm) || (DocFolder.IsFolderForm(oldFull) && Directory.Exists(destFolder)))
-            return OperationResult<MoveResult>.Error(KnitError.Conflict($"{newRelPath} already exists"));
+            return OperationResult<MoveResult>.Error(
+                DocFolderMove.CaseOnly(root, Path.GetFullPath(oldFull), destForm)
+                ?? KnitError.Conflict($"{newRelPath} already exists"));
 
         var result = DocFolderMove.Move(oldFull, destForm);
         var proseMove = result.WasFolderForm

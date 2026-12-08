@@ -258,7 +258,7 @@ public static class RepoDiscovery
         string.Equals(
             a.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar),
             b.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar),
-            OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
+            Paths.PathContainment.NameComparison);
 
     public static string KnitDir(string root) => Path.Combine(root, KnitDirName);
     public static string ItemsDir(string root) => Path.Combine(root, KnitDirName, BucketFolders.Items);

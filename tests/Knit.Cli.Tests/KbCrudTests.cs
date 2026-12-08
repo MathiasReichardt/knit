@@ -37,6 +37,21 @@ public class KbCrudTests
     }
 
     [Fact]
+    public void A_case_only_rename_points_to_git_mv()
+    {
+        using var root = new TempKnitRoot();
+        Init(root);
+        Assert.Equal(0, root.Run("kb", "add", "doc", "api").ExitCode);
+        var docs = Path.Combine(root.Path, ".knit", "kb", "docs");
+        File.Move(Path.Combine(docs, "api.md"), Path.Combine(docs, "Api.md"));
+
+        var r = root.Run("kb", "rename", "doc:Api", "api");
+
+        Assert.NotEqual(0, r.ExitCode);
+        Assert.Contains("git mv .knit/kb/docs/Api.md .knit/kb/docs/api.md", r.Stderr);
+    }
+
+    [Fact]
     public void Adding_an_entry_whose_name_is_taken_is_refused_and_keeps_the_first()
     {
         using var root = new TempKnitRoot();

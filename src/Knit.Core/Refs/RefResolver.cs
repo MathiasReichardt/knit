@@ -38,15 +38,16 @@ public static class RefResolver
         if (r.Bucket == Bucket.Design)
         {
             var active = DesignsLayout.DesignDocPath(repoRoot, r.Slug);
-            if (File.Exists(active))
-                return OperationResult.Ok(Found(r, DesignsLayout.DesignsDir(repoRoot), active, s => s[..^"-design.md".Length]));
+            var designsDir = DesignsLayout.DesignsDir(repoRoot);
+            if (KnitDirectory.FindFile(SlugDir(designsDir, System.IO.Path.GetDirectoryName(r.Slug)!), System.IO.Path.GetFileName(active)) is { } activeFound)
+                return OperationResult.Ok(Found(r, designsDir, activeFound, s => s[..^"-design.md".Length]));
             // Archive fallback: completed/<slug>/<cycle>-design.md — the
             // cycle stem may differ from the slug, so match any design doc
             // under the slug's completed subtree.
-            var archived = DesignsLayout.CompletedDesignDocs(repoRoot, r.Slug);
+            var completedDir = DesignsLayout.CompletedDir(repoRoot);
+            var archived = DesignsLayout.CompletedDesignDocs(repoRoot, PathIdentity.Folded(completedDir, r.Slug) ?? r.Slug);
             if (archived.Count > 0)
             {
-                var completedDir = DesignsLayout.CompletedDir(repoRoot);
                 var depth = System.IO.Path.GetRelativePath(System.IO.Path.Combine(completedDir, r.Slug), archived[0])
                     .Split(System.IO.Path.DirectorySeparatorChar, System.IO.Path.AltDirectorySeparatorChar).Length;
                 return OperationResult.Ok(Found(r, completedDir, archived[0], s => Parent(s, depth)));
@@ -56,10 +57,10 @@ public static class RefResolver
 
         if (r.Bucket == Bucket.Project)
         {
-            var readme = Knit.Core.Projects.ProjectsLayout.ReadmePath(repoRoot, r.Slug);
-            return OperationResult.Ok(File.Exists(readme)
-                ? Found(r, Knit.Core.Projects.ProjectsLayout.ProjectsDir(repoRoot), readme, s => Parent(s, 1))
-                : new ResolvedRef(r, readme, false));
+            var projectsDir = Knit.Core.Projects.ProjectsLayout.ProjectsDir(repoRoot);
+            return OperationResult.Ok(KnitDirectory.FindFile(SlugDir(projectsDir, r.Slug), DocFolder.ReadmeFileName) is { } readme
+                ? Found(r, projectsDir, readme, s => Parent(s, 1))
+                : new ResolvedRef(r, Knit.Core.Projects.ProjectsLayout.ReadmePath(repoRoot, r.Slug), false));
         }
 
         var kbDir = System.IO.Path.Combine(RepoDiscovery.KnitDir(repoRoot), "kb");
@@ -88,15 +89,21 @@ public static class RefResolver
         }
 
         var filePath = System.IO.Path.Combine(bucketDir, r.Slug + ".md");
-        if (KnitDirectory.FindFile(System.IO.Path.GetDirectoryName(filePath)!, System.IO.Path.GetFileName(filePath)) is { } flat)
+        if (KnitDirectory.FindFile(SlugDir(bucketDir, System.IO.Path.GetDirectoryName(r.Slug)!), System.IO.Path.GetFileName(filePath)) is { } flat)
             return OperationResult.Ok(Found(r, bucketDir, flat, s => s[..^".md".Length]));
 
         if (r.Bucket.AllowsGrowToFolder()
-            && KnitDirectory.FindFile(System.IO.Path.Combine(bucketDir, r.Slug), DocFolder.ReadmeFileName) is { } folderPath)
+            && KnitDirectory.FindFile(SlugDir(bucketDir, r.Slug), DocFolder.ReadmeFileName) is { } folderPath)
             return OperationResult.Ok(Found(r, bucketDir, folderPath, s => Parent(s, 1)));
 
         return OperationResult.Ok(new ResolvedRef(r, filePath, false));
     }
+
+    // Folders fold case like the file name, on every OS: `doc:Security` opens
+    // `security/readme.md` (and `project:Shop` `shop/readme.md`) on Linux too,
+    // and verify flags the spelling.
+    private static string SlugDir(string bucketDir, string relDir) =>
+        System.IO.Path.Combine(bucketDir, relDir.Length == 0 ? "" : PathIdentity.Folded(bucketDir, relDir) ?? relDir);
 
     // The ref and path as the files spell them, so a writer stores what opens
     // on every OS and verify can flag a ref that only resolves by case folding.

@@ -65,6 +65,21 @@ files' spelling, not the typed one; rewrites and `unlink` match a target path ex
 - **Rejected:** following each OS's own case rule (verify green on Windows, links broken on Linux); refusing a
   mis-cased ref on write (the file is unambiguous, so the typo costs the user a retry for nothing).
 
+### A rename that changes only letter case is refused, pointing to `git mv`
+`kb rename` and `project doc rename` refuse it with the `git mv` to run, then `knit relink` respells the refs.
+- **Why:** git on Windows and macOS (`core.ignorecase`) doesn't see a case-only rename made on disk, while the
+  rewritten refs are committed — a Linux checkout keeps the old name and every ref to it breaks. Knit doesn't run git.
+- **Rejected:** a two-step move through a temporary name plus a warning (one command, but the warning is easy to
+  miss and the breakage lands on teammates).
+
+### Path compares ignore case on Windows and macOS
+Containment checks (`.knit/` refusals, mount coverage, repo root) compare names case-insensitively on Windows and
+macOS, ordinally on Linux.
+- **Why:** NTFS and APFS fold case by default; an ordinal compare let `.KNIT/x.md` past the "not inside `.knit/`"
+  refusal on macOS.
+- **Rejected:** probing each volume's case rule (a file-system call per compare for the rare case-sensitive APFS
+  volume, which then only gets a looser containment check).
+
 ### `format_version` stamps the on-disk contract; stamp + guard, no migration engine
 An integer in `.knit/config.json` (missing = `1`), `1` for the whole M-series. A newer repo version makes the CLI
 refuse every command except `version`; the SPA warns instead.

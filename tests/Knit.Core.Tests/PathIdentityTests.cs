@@ -82,6 +82,28 @@ public class PathIdentityTests : IDisposable
     }
 
     [Fact]
+    public void Folded_finds_the_on_disk_spelling_on_every_os()
+    {
+        Directory.CreateDirectory(Path.Combine(_dir, "Docs", "sub"));
+        File.WriteAllText(Path.Combine(_dir, "Docs", "API.md"), "x");
+
+        Assert.Equal("Docs/API.md", PathIdentity.Folded(_dir, "docs/api.md"));
+        Assert.Equal("../API.md", PathIdentity.Folded(Path.Combine(_dir, "Docs", "sub"), "../Api.md"));
+        Assert.Null(PathIdentity.Folded(_dir, "docs/gone.md"));
+    }
+
+    [Fact]
+    public void Folded_prefers_the_exact_name_and_refuses_two_folded_ones()
+    {
+        if (!OperatingSystem.IsLinux()) return;
+        File.WriteAllText(Path.Combine(_dir, "Api.md"), "x");
+        File.WriteAllText(Path.Combine(_dir, "API.md"), "x");
+
+        Assert.Equal("API.md", PathIdentity.Folded(_dir, "API.md"));
+        Assert.Null(PathIdentity.Folded(_dir, "api.md"));
+    }
+
+    [Fact]
     public void Distinct_places_differ() =>
         Assert.False(PathIdentity.Same(
             Directory.CreateDirectory(Path.Combine(_dir, "a")).FullName,

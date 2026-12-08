@@ -257,6 +257,29 @@ public class MoveVerifyRelinkTests
     }
 
     [Fact]
+    public void Relink_respells_a_target_and_a_prose_ref_whose_letter_case_differs()
+    {
+        using var root = new TempKnitRoot();
+        Init(root);
+        // Two `orders.md` in different buckets: the basename match can't pick, the spelling can.
+        Assert.Equal(0, root.Run("kb", "add", "doc", "orders").ExitCode);
+        Assert.Equal(0, root.Run("kb", "add", "feature", "orders").ExitCode);
+        Assert.Equal(0, root.Run("add", "task", "linked").ExitCode);
+        var item = ItemFixtures.FirstItemFile(root);
+        File.AppendAllText(item,
+            "\nSee `doc:Orders`.\n\n## Links\n\n| Rel | Target | Notes |\n|---|---|---|\n" +
+            "| KB ref | [doc:orders](../kb/Docs/Orders.md) | |\n");
+
+        Assert.Equal(0, root.Run("relink", "--non-interactive").ExitCode);
+
+        var content = File.ReadAllText(item);
+        Assert.Contains("`doc:orders`", content);
+        Assert.Contains("(../kb/docs/orders.md)", content);
+        var verify = root.Run("verify");
+        Assert.True(verify.ExitCode == 0, verify.Stdout + verify.Stderr);
+    }
+
+    [Fact]
     public void Verify_finds_broken_design_prose_ref()
     {
         using var root = new TempKnitRoot();

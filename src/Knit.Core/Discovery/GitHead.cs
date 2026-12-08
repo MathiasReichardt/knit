@@ -39,12 +39,17 @@ public static partial class GitHead
     {
         if (gitRoot is null) return null;
         var root = Path.GetFullPath(knitRoot);
-        if (PathContainment.IsContained(Path.GetFullPath(gitRoot), root)) return gitRoot;
+        var canonicalRoot = new Lazy<string>(() => PathIdentity.Canonical(root).Path);
+        if (Holds(gitRoot)) return gitRoot;
         if (GitWorktree.Bare(gitRoot) is { } bare)
-            return bare.Worktrees.FirstOrDefault(w => PathContainment.IsContained(Path.GetFullPath(w), root));
-        return GitWorktree.MainCheckout(gitRoot) is { } main && PathContainment.IsContained(Path.GetFullPath(main), root)
-            ? main
-            : null;
+            return bare.Worktrees.FirstOrDefault(Holds);
+        return GitWorktree.MainCheckout(gitRoot) is { } main && Holds(main) ? main : null;
+
+        // Git records resolved paths; a root from --root or KNIT_ROOT may run
+        // through a symlink (macOS /tmp) or differ in case.
+        bool Holds(string checkout) =>
+            PathContainment.IsContained(Path.GetFullPath(checkout), root)
+            || PathContainment.IsContained(PathIdentity.Canonical(checkout).Path, canonicalRoot.Value);
     }
 
     /// <summary>

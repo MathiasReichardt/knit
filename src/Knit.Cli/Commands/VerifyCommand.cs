@@ -693,7 +693,7 @@ public static class VerifyCommand
                     AnsiConsole.MarkupLine(
                         "[dim]hint: prose refs aren't auto-maintained — fix the source, or rename via " +
                         "'knit kb rename'; after renaming a heading, grep the old section ref. " +
-                        "'knit relink' expands a short item: ref that is still unique. " +
+                        "'knit relink' expands a short item: ref that is still unique and respells a case_mismatch. " +
                         "Pass --strict to fail CI on these.[/]");
                 if (sourcePaths.Count > 0)
                 {

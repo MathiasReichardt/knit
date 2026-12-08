@@ -97,6 +97,48 @@ public static class PathIdentity
         return string.Join('/', spelled);
     }
 
+    /// <summary>
+    /// The existing path <paramref name="relative"/> names below
+    /// <paramref name="baseDir"/> when every segment's letter case is ignored,
+    /// on every OS, spelled as on disk and <c>/</c>-separated; null when it
+    /// names nothing or a segment matches two entries that differ only in case.
+    /// The exact name wins over a folded one.
+    /// </summary>
+    public static string? Folded(string baseDir, string relative)
+    {
+        if (Path.IsPathRooted(relative)) return null;
+        var dir = Path.GetFullPath(baseDir);
+        var spelled = new List<string>();
+        foreach (var segment in Segments(relative))
+        {
+            var name = segment;
+            if (segment == "..") dir = Path.GetDirectoryName(dir) ?? dir;
+            else if (FoldedEntry(dir, segment) is { } entry) dir = Path.Combine(dir, name = entry);
+            else return null;
+            spelled.Add(name);
+        }
+        return spelled.Count > 0 && Path.Exists(dir) ? string.Join('/', spelled) : null;
+    }
+
+    private static string? FoldedEntry(string dir, string name)
+    {
+        if (name.AsSpan().IndexOfAny("*?<>\"") >= 0 || !Directory.Exists(dir)) return null;
+        string? folded = null;
+        var ambiguous = false;
+        try
+        {
+            foreach (var e in new DirectoryInfo(dir).EnumerateFileSystemInfos(name, AnyCase))
+            {
+                if (string.Equals(e.Name, name, StringComparison.Ordinal)) return e.Name;
+                if (!string.Equals(e.Name, name, StringComparison.OrdinalIgnoreCase)) continue;
+                ambiguous |= folded is not null;
+                folded = e.Name;
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
+        return ambiguous ? null : folded;
+    }
+
     private static string Normalize(string relative) => string.Join('/', Segments(relative));
 
     private static IEnumerable<string> Segments(string relative) =>

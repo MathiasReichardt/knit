@@ -9,7 +9,8 @@ namespace Knit.Cli.Commands;
 /// <c>knit relink</c> — companion to <c>verify</c>. Walks every broken
 /// Target path and every short <c>item:</c> prose ref and, when run in a
 /// TTY, prompts: pick a candidate (auto-resolved by id/slug match; a short
-/// ref expands to its full id while still unique), or skip.
+/// ref expands to its full id while still unique; a prose ref that only
+/// resolves by letter case takes the on-disk spelling), or skip.
 /// In <c>--non-interactive</c> mode it auto-repairs only unambiguous
 /// candidates and skips the rest.
 /// </summary>
@@ -17,7 +18,7 @@ public static class RelinkCommand
 {
     public static Command Build()
     {
-        var cmd = new Command("relink", "Repair broken Target paths and expand short item: prose refs (interactive unless --non-interactive)");
+        var cmd = new Command("relink", "Repair broken Target paths, expand short item: prose refs and respell mis-cased refs (interactive unless --non-interactive)");
         var nonInteractiveOpt = new Option<bool>("--non-interactive")
             { Description = "Apply unambiguous fixes only; skip the rest." };
         // Opt-in, not folded into the default run: `id:` / `slug:` is an
@@ -37,7 +38,8 @@ public static class RelinkCommand
 
             var broken = RepoVerifier.Scan(ctx.Store, ctx.Root);
             var itemRefs = RepoVerifier.ScanProse(ctx.Store, ctx.Root, ctx.Config).Refs
-                .Where(p => p.Reason is RepoVerifier.ProseRefReasons.ShortId or RepoVerifier.ProseRefReasons.AmbiguousId)
+                .Where(p => p.Reason is RepoVerifier.ProseRefReasons.ShortId or RepoVerifier.ProseRefReasons.AmbiguousId
+                    or RepoVerifier.ProseRefReasons.CaseMismatch)
                 .DistinctBy(p => (p.SourcePath, p.Ref))
                 .ToList();
             if (broken.Count == 0 && itemRefs.Count == 0)
@@ -77,6 +79,16 @@ public static class RelinkCommand
                         $"[yellow]ambiguous[/] `{Markup.Escape(p.Ref)}` in {rel} — matches " +
                         string.Join(", ", p.Candidates.Take(5)) + (p.Candidates.Count > 5 ? ", …" : ""));
                     skipped++;
+                    continue;
+                }
+                if (p.Reason == RepoVerifier.ProseRefReasons.CaseMismatch)
+                {
+                    var spelled = p.Candidates[0];
+                    if (!nonInteractive && !Out.Stderr().Confirm(
+                            $"respell [yellow]`{Markup.Escape(p.Ref)}`[/] → [green]`{Markup.Escape(spelled)}`[/] in {rel}?", true))
+                    { skipped++; continue; }
+                    if (RepoVerifier.ApplyRefCaseRepair(p.SourcePath, p.Ref, spelled)) repaired++;
+                    else skipped++;
                     continue;
                 }
                 var full = p.Candidates[0];
