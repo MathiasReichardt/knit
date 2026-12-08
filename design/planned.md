@@ -500,4 +500,23 @@ Steps:
   mermaid entry replaced and the license exception added beside the
   `OVERRIDES` entry.
 
+---
 
+## CLI test-suite speed
+
+The CLI suite runs sequentially (`CliCollection`): about 3–4 min wall on
+Windows, of which ~915 tests at 0.1–0.2 s each make about 140 s. The slowest
+single tests (lock waits, the item-cache stress writer, locked verify) are
+already cut.
+
+- **Measure before changing anything:** split the per-test cost into `knit
+  init` / `TempKnitRoot` setup, the in-process CLI calls, and AV scanning of the
+  temp folders (Windows Defender). Run-to-run noise from machine load is large
+  (3:56 vs 7:16 on the same commit), so compare several runs.
+- **Then pick the cheapest lever** the numbers point to — e.g. a shared
+  pre-initialised template copied per test, or fewer CLI calls per test.
+- **Parallelisation last:** process-global state (cwd, env, `Console`,
+  `AnsiConsole`) blocks it; routing that through `AsyncLocal` is the cheap
+  route, if it is needed at all.
+- **Acceptance:** a per-phase timing breakdown recorded here; the chosen change
+  shortens the CLI suite measurably across several runs, on every RID in CI.
