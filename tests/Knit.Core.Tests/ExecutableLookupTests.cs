@@ -30,9 +30,16 @@ public class ExecutableLookupTests : IDisposable
     [Fact]
     public void Relative_and_empty_path_entries_are_never_searched()
     {
-        var sep = Path.PathSeparator;
-        var rel = Path.GetRelativePath(Directory.GetCurrentDirectory(), _dir);
-        Assert.Null(ExecutableLookup.Find("tool", $".{sep}{sep}{rel}", ".EXE;.CMD"));
+        // Under the working directory: from another drive (temp on C:, checkout on D:) no relative path exists.
+        var rel = "knit-exe-" + Guid.NewGuid().ToString("N");
+        Directory.CreateDirectory(rel);
+        try
+        {
+            File.Copy(_tool, Path.Combine(rel, Path.GetFileName(_tool)));
+            var sep = Path.PathSeparator;
+            Assert.Null(ExecutableLookup.Find("tool", $".{sep}{sep}{rel}", ".EXE;.CMD"));
+        }
+        finally { Directory.Delete(rel, recursive: true); }
     }
 
     [Fact]

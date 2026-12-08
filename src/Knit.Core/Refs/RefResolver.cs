@@ -45,10 +45,12 @@ public static class RefResolver
             // cycle stem may differ from the slug, so match any design doc
             // under the slug's completed subtree.
             var completedDir = DesignsLayout.CompletedDir(repoRoot);
-            var archived = DesignsLayout.CompletedDesignDocs(repoRoot, PathIdentity.Folded(completedDir, r.Slug) ?? r.Slug);
+            var slugDir = PathIdentity.Folded(completedDir, r.Slug) ?? r.Slug;
+            var archived = DesignsLayout.CompletedDesignDocs(repoRoot, slugDir);
             if (archived.Count > 0)
             {
-                var depth = System.IO.Path.GetRelativePath(System.IO.Path.Combine(completedDir, r.Slug), archived[0])
+                // From the folder as spelled on disk: from the typed case, Linux counts `../old-cycle/…`.
+                var depth = System.IO.Path.GetRelativePath(System.IO.Path.Combine(completedDir, slugDir), archived[0])
                     .Split(System.IO.Path.DirectorySeparatorChar, System.IO.Path.AltDirectorySeparatorChar).Length;
                 return OperationResult.Ok(Found(r, completedDir, archived[0], s => Parent(s, depth)));
             }

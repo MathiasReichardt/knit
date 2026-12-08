@@ -244,40 +244,44 @@ public class ConcurrencyTests : IDisposable
     }
 
     [Fact]
-    public async Task Atomic_write_retries_past_a_reader_that_blocks_the_rename_briefly()
+    public void Atomic_write_retries_past_a_reader_that_blocks_the_rename_briefly()
     {
         var path = Path.Combine(_root, "f.md");
         AtomicFile.WriteAllText(path, "old");
-        var held = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
-        var release = Task.Run(async () =>
-        {
-            await Task.Delay(60);
-            await held.DisposeAsync();
-        });
+        var release = ReleaseAfter(new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read));
 
-        AtomicFile.WriteAllText(path, "new");
-        await release;
+        try { AtomicFile.WriteAllText(path, "new"); }
+        finally { release.Join(); }
 
         Assert.Equal("new", AtomicFile.ReadAllText(path));
     }
 
     [Fact]
-    public async Task Read_retries_past_a_writer_that_holds_the_file_briefly()
+    public void Read_retries_past_a_writer_that_holds_the_file_briefly()
     {
         if (!OperatingSystem.IsWindows()) return;
         var path = Path.Combine(_root, "f.md");
         AtomicFile.WriteAllText(path, "content");
-        var held = new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
-        var release = Task.Run(async () =>
-        {
-            await Task.Delay(60);
-            await held.DisposeAsync();
-        });
+        var release = ReleaseAfter(new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None));
 
-        var read = AtomicFile.ReadAllText(path);
-        await release;
+        string read;
+        try { read = AtomicFile.ReadAllText(path); }
+        finally { release.Join(); }
 
         Assert.Equal("content", read);
+    }
+
+    // Its own thread, not Task.Run: on a busy CI runner the thread pool may not
+    // start the release before the retries run out.
+    private static Thread ReleaseAfter(IDisposable held)
+    {
+        var thread = new Thread(() =>
+        {
+            Thread.Sleep(60);
+            held.Dispose();
+        }) { IsBackground = true };
+        thread.Start();
+        return thread;
     }
 
     [Fact]

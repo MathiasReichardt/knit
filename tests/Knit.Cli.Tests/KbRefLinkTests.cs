@@ -52,11 +52,6 @@ public class KbRefLinkTests
         using (root)
         {
             var r = root.Run("link", id, "--kb-ref", "doc:Architecture");
-            if (!File.Exists(Path.Combine(root.Path, ".knit", "kb", "docs", "Architecture.md")))
-            {
-                Assert.NotEqual(0, r.ExitCode);
-                return;
-            }
             Assert.Equal(0, r.ExitCode);
             var content = File.ReadAllText(ItemFixtures.FirstItemFile(root));
             Assert.Contains("doc:architecture", content);

@@ -324,11 +324,6 @@ public class ContextNextRefTests
         var id = ItemFixtures.FirstItemId(root);
 
         var r = root.Run("set", id, "design=Web-UI");
-        if (!File.Exists(Path.Combine(root.Path, ".knit", "designs", "Web-UI-design.md")))
-        {
-            Assert.NotEqual(0, r.ExitCode);
-            return;
-        }
         Assert.Equal(0, r.ExitCode);
         Assert.Contains("design: web-ui", File.ReadAllText(ItemFixtures.FirstItemFile(root)));
     }
