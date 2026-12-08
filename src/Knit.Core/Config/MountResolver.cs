@@ -168,9 +168,29 @@ public static class MountResolver
     private static MountInfo DescribeEffective(string root, string name, string declaredPath)
         => Resolve(root, name, declaredPath, MountSource.Repo);
 
+    /// <summary>
+    /// Why this value resolves differently on another OS, or null. A warning,
+    /// never a refusal: a Linux-only team may mean a folder named <c>C:</c>.
+    /// A <c>\</c> matters only in the committed config, the one file every OS reads.
+    /// </summary>
+    public static string? OsSpecific(string declaredPath, MountSource source)
+    {
+        if (!OperatingSystem.IsWindows() && LooksWindowsRooted(declaredPath))
+            return "looks like a Windows absolute path — here it resolves as a relative path";
+        if (source == MountSource.Repo && declaredPath.Contains('\\'))
+            return "`\\` separates folders on Windows only — use `/`";
+        return null;
+    }
+
+    private static bool LooksWindowsRooted(string path) =>
+        path.Length >= 2 && (
+            (char.IsAsciiLetter(path[0]) && path[1] == ':')
+            || (path[0] is '\\' or '/' && path[1] is '\\' or '/'));
+
     private static MountInfo Resolve(string root, string name, string declaredPath, MountSource source)
     {
         var rooted = IsGlobalMountPath(declaredPath);
+        var portable = !rooted && OsSpecific(declaredPath, source) is null;
         string effective;
         try
         {
@@ -180,9 +200,9 @@ public static class MountResolver
         }
         catch
         {
-            return new MountInfo(name, declaredPath, declaredPath, source, Resolves: false, Portable: !rooted);
+            return new MountInfo(name, declaredPath, declaredPath, source, Resolves: false, portable);
         }
-        return new MountInfo(name, declaredPath, effective, source, Directory.Exists(effective), Portable: !rooted);
+        return new MountInfo(name, declaredPath, effective, source, Directory.Exists(effective), portable);
     }
 
     /// <summary>

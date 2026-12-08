@@ -169,6 +169,22 @@ public class MountCliTests
         Assert.Contains("repo-relative mount paths only", verify.Stdout);
     }
 
+    // Resolves on Windows only, so verify warns on every OS — but never fails.
+    [Fact]
+    public void A_backslash_in_a_committed_mount_is_listed_not_portable_and_verify_warns()
+    {
+        using var root = new TempKnitRoot();
+        Init(root);
+        var rel = Outside(root, $"docs-{Guid.NewGuid():N}");
+        File.WriteAllText(Path.Combine(root.Path, ".knit", ConfigLoader.FileName),
+            "{ \"mounts\": { \"docs\": \"" + rel.Replace("/", "\\\\") + "\" } }");
+
+        Assert.False(Mounts(root)[0].GetProperty("portable").GetBoolean());
+        var verify = root.Run("verify");
+        Assert.Equal(0, verify.ExitCode);
+        Assert.Contains("separates folders on Windows only", verify.Stdout);
+    }
+
     [Fact]
     public void Init_gitignores_the_local_config()
     {

@@ -243,29 +243,39 @@ public static class RepoVerifier
         {
             var sourceDir = Path.GetDirectoryName(sourceFile)!;
             if (TryRead(sourceFile) is not { } content) continue;
-            foreach (var row in LinksTable.Parse(content))
+            foreach (var row in LinksTable.ParseAsWritten(content))
             {
                 // Branch / Repo / PR point outside the repo — a URL or a name
                 // git owns. Nothing here can check them (Knit never shells out
                 // to git), and reading them as paths would report every one as
                 // broken. `knit link` validates what it can at write time.
                 if (ExternalRefs.IsExternal(row.Rel)) continue;
-                var abs = Path.GetFullPath(Path.Combine(sourceDir, row.TargetPath));
-                if (!LinkTargetExists(root, sourceDir, row.TargetPath)) broken.Add(new BrokenLink(sourceFile, row, abs));
+                if (BrokenTarget(root, sourceDir, row) is { } abs) broken.Add(new BrokenLink(sourceFile, row, abs));
             }
         }
         foreach (var file in KbLayout.EnumerateArtifactFiles(root))
         {
             if (TryRead(file) is not { } content) continue;
-            foreach (var row in LinksTable.Parse(content))
+            foreach (var row in LinksTable.ParseAsWritten(content))
             {
                 if (ExternalRefs.IsExternal(row.Rel)) continue;
-                var sourceDir = KbLayout.ArtifactSourceDir(file);
-                var abs = Path.GetFullPath(Path.Combine(sourceDir, row.TargetPath));
-                if (!LinkTargetExists(root, sourceDir, row.TargetPath)) broken.Add(new BrokenLink(file, row, abs));
+                if (BrokenTarget(root, KbLayout.ArtifactSourceDir(file), row) is { } abs) broken.Add(new BrokenLink(file, row, abs));
             }
         }
         return broken;
+    }
+
+    /// <summary>
+    /// The expected path of a row whose target is broken, or null. A `\`
+    /// separator counts as broken on every OS: it resolves on Windows only,
+    /// and markdown viewers never follow it. Relink rewrites it to `/`.
+    /// </summary>
+    private static string? BrokenTarget(string root, string sourceDir, LinkRow row)
+    {
+        var target = row.TargetPath.Replace('\\', '/');
+        return target == row.TargetPath && LinkTargetExists(root, sourceDir, target)
+            ? null
+            : Path.GetFullPath(Path.Combine(sourceDir, target));
     }
 
     /// <summary>
@@ -1170,10 +1180,11 @@ public static class RepoVerifier
             // problem if a source actually rides on it, otherwise every repo
             // would warn about someone else's directory.
             var global = m.Source == MountSource.Global;
-            var reason =
-                m.Refused is not null ? m.Refused
-                : !m.Resolves ? (global && count == 0 ? null : "directory does not exist")
-                : null;
+            var reason = m.Refused
+                ?? (global && count == 0
+                    ? null
+                    : MountResolver.OsSpecific(m.DeclaredPath, m.Source)
+                      ?? (m.Resolves ? null : "directory does not exist"));
             rows.Add(new MountStatus(
                 m.Name,
                 m.DeclaredPath,
@@ -1589,6 +1600,9 @@ public static class RepoVerifier
     public static string? ResolveRelinkCandidate(ItemStore store, string root, string sourceFile, string targetPath)
     {
         var sourceDir = Path.GetDirectoryName(sourceFile)!;
+        var slashed = targetPath.Replace('\\', '/');
+        if (slashed != targetPath && LinkTargetExists(root, sourceDir, slashed)) return slashed;
+        targetPath = slashed;
         var hintId = LinkPath.ItemIdFromTarget(targetPath);
         if (hintId is not null)
         {

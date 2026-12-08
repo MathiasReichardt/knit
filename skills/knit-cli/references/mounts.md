@@ -17,7 +17,8 @@ is in the `knit-kb` skill.
   projects); that path must be absolute or `~`-anchored. The committed file
   takes only a repo-relative path that doesn't contain the repo (`../docs`,
   not `/srv/docs`, `~/docs` or `..`); anything else goes in with `--local` or
-  `--global`, and a hand-edited one is listed as refused.
+  `--global`, and a hand-edited one is listed as refused. Write it with `/`
+  (`..\docs` resolves on Windows only; `verify` warns).
 - **Shadowing is legitimate, and listed rather than warned about.** A repo
   mount overriding a global one of the same name is the point ("here, `docs`
   is the vendored copy"); `mount list` shows the overridden row so it is

@@ -663,6 +663,30 @@ public class MoveVerifyRelinkTests
         Assert.DoesNotContain("wrong-slug", fixedContent);
     }
 
+    // Windows opens a `\` target, Linux, macOS and markdown viewers don't: the
+    // verdict is the same on every OS, and relink writes `/`.
+    [Fact]
+    public void A_backslash_link_target_is_broken_on_every_os_and_relink_writes_slashes()
+    {
+        using var root = new TempKnitRoot();
+        Init(root);
+        Assert.Equal(0, root.Run("kb", "add", "doc", "architecture").ExitCode);
+        Assert.Equal(0, root.Run("add", "task", "linked").ExitCode);
+        var file = ItemFixtures.FirstItemFile(root);
+        File.AppendAllText(file,
+            "\n## Links\n\n| Rel | Target | Notes |\n|---|---|---|\n" +
+            "| KB ref | [doc:architecture](..\\kb\\docs\\architecture.md) | |\n");
+
+        var r = root.Run("verify", "--json");
+        Assert.NotEqual(0, r.ExitCode);
+        var link = Assert.Single(JsonDocument.Parse(r.Stdout).RootElement.GetProperty("link_targets").EnumerateArray());
+        Assert.Contains("architecture.md", link.ToString());
+
+        Assert.Equal(0, root.Run("relink", "--non-interactive").ExitCode);
+        Assert.Contains("](../kb/docs/architecture.md)", File.ReadAllText(file));
+        Assert.Equal(0, root.Run("verify").ExitCode);
+    }
+
     [Fact]
     public void Verify_names_a_locked_file_and_still_runs_every_other_check()
     {

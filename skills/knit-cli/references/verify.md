@@ -53,7 +53,8 @@ doesn't. What matters for driving it:
   non-empty, or (with `--strict`) any array is.
 - **`relink`** auto-repairs broken link targets with an unambiguous match
   and expands a `short_id` ref to the full id in place; everything else is
-  fix-by-hand (the finding's `hint:` says how).
+  fix-by-hand (the finding's `hint:` says how). A `\` in a link target
+  counts as broken on every OS, Windows included; `relink` writes `/`.
 - **`relink --ids`** is the separate repair for `identity_drift`: it sets
   each drifted `id:` / `slug:` from the filename, which is authoritative.
   Opt-in on purpose — a plain `relink` never touches an identity field.

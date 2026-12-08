@@ -98,6 +98,29 @@ public class MountResolverTests : IDisposable
         Assert.Null(info.Refused);
     }
 
+    // Warned about on every OS, never refused: the value still resolves as written.
+    [Fact]
+    public void A_backslash_in_the_committed_config_is_not_portable()
+    {
+        var info = MountResolver.Describe(_t.Root, "docs", "..\\company-docs", MountSource.Repo);
+
+        Assert.False(info.Portable);
+        Assert.Null(info.Refused);
+        Assert.Contains("use `/`", MountResolver.OsSpecific("..\\company-docs", MountSource.Repo));
+        // A machine-local value may use the machine's own separator.
+        if (OperatingSystem.IsWindows()) Assert.Null(MountResolver.OsSpecific("C:\\docs", MountSource.Local));
+    }
+
+    [Theory]
+    [InlineData("C:/docs")]
+    [InlineData("//srv/share")]
+    public void A_windows_absolute_path_is_flagged_on_other_oses(string value)
+    {
+        var problem = MountResolver.OsSpecific(value, MountSource.Local);
+        if (OperatingSystem.IsWindows()) Assert.Null(problem);
+        else Assert.Contains("Windows absolute path", problem);
+    }
+
     // The committed config is repo content and the API serves any mount:
     // a cloned repo must not be able to mount the user's home.
     [Theory]
