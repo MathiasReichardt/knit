@@ -27,6 +27,7 @@ namespace Knit.WebApi.Contracts;
 [JsonSerializable(typeof(BlockedStatusDto))]
 [JsonSerializable(typeof(DesignRefDto))]
 [JsonSerializable(typeof(HealthDto))]
+[JsonSerializable(typeof(LiveUpdatesDto))]
 [JsonSerializable(typeof(IdentityDto))]
 [JsonSerializable(typeof(EventDto))]
 [JsonSerializable(typeof(ActivityEntryDto))]

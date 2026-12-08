@@ -194,7 +194,12 @@ public sealed record HealthDto(
     // the timeline nav-rail attention dot. Kept last so positional callers
     // stay stable.
     int OverdueCount = 0,
-    int DueSoonCount = 0);
+    int DueSoonCount = 0,
+    LiveUpdatesDto? LiveUpdates = null);
+
+/// <param name="State"><c>on</c>; <c>off</c> (<c>--no-watch</c>); <c>unreliable</c> (a network volume); <c>unavailable</c> (the watch failed or stopped).</param>
+/// <param name="Reason">Why it isn't <c>on</c>; null when it is or when <c>off</c> was asked for.</param>
+public sealed record LiveUpdatesDto(string State, string? Reason);
 
 /// <param name="Handle">Null when no handle resolves — never <c>""</c>.</param>
 public sealed record IdentityDto(string? Handle, string Display);

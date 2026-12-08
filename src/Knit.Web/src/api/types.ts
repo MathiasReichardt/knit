@@ -212,6 +212,14 @@ export interface Health {
   // nav-rail attention dot.
   overdueCount: number
   dueSoonCount: number
+  // Whether the server pushes changes: `off` is `--no-watch`; `unreliable`
+  // (a network volume) and `unavailable` carry the reason.
+  liveUpdates?: LiveUpdates
+}
+
+export interface LiveUpdates {
+  state: 'on' | 'off' | 'unreliable' | 'unavailable'
+  reason: string | null
 }
 
 /**

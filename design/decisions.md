@@ -539,12 +539,21 @@ WebApi owns its DTOs (camelCase, `ApiJsonContext`); the CLI keeps `JsonItem` / `
 Watcher on `.knit/` coalesces a 200 ms burst into one `created|changed|deleted` per `(kind, id)`; editor temp-then-rename
 is reported as one `changed`. SSE frames (resource, activity, heartbeat) go through one write gate.
 - **Why:** SSE is exactly the one-way "refetch" shape and AOT-trivial; per-resource keys stop a `git checkout` from refetching everything.
-- **Rejected:** WebSockets — two-way overkill; polling — only the `--no-watch` fallback; one coarse "changed" event — refetch storms.
+- **Rejected:** WebSockets — two-way overkill; polling — a second change source to keep in step; one coarse "changed" event — refetch storms.
 
 ### A missed event is never silent: resync, not replay
 `FileWatcher.Error` (buffer overflow) emits `resync` and drops the item cache; every SSE reopen invalidates all event-driven queries.
 - **Why:** data is local, so a full refetch is cheap and always correct; overflow on bursts is real.
 - **Rejected:** event ids + `Last-Event-ID` replay — state to keep for no gain.
+
+### A lost watch is started again; a watch that can't see every writer says so
+A watch on `.knit/` that fails (folder deleted, share dropped) or never started is retried with backoff (1 s → 30 s) and
+resyncs once back. On a network or VM-shared volume (NFS, SMB, WSL 9P) the server logs it and the SPA shows a dismissible
+banner; `/api/health` carries `liveUpdates` (`on` / `off` / `unreliable` / `unavailable`).
+- **Why:** reads stay correct without the watch, so the only failure is a view that silently stops following edits —
+  naming it is enough; inotify / FSEvents never see another machine's writes to a share.
+- **Rejected:** a polling fallback on remote volumes — a second change source for a rare setup; documentation only —
+  still silent at runtime.
 
 ### Only a visible SPA tab holds an SSE stream
 Close `EventSource` when hidden, reopen + resync when shown.
