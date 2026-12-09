@@ -131,14 +131,14 @@ function KbDetailsBody({ entry, onSaved, onPushToast }: BodyProps) {
   return (
     <div ref={scrollerRef} className="flex flex-col h-full min-h-0 overflow-y-auto">
       <div className="px-4 py-3 border-b border-zinc-200 dark:border-zinc-800">
-        <div className="flex items-start gap-2">
-          <div className="flex-1 min-w-0">
+        <div className="flex flex-wrap items-start gap-2">
+          <div className="grow basis-auto min-w-0">
             <EditableHeading
               id={TITLE_REGION_ID}
               value={entry.title}
               editable={entry.bucket !== 'adr'}
               onCommit={(next) => void saveTitle(next)}
-              className="text-lg font-semibold text-zinc-900 dark:text-zinc-100 truncate"
+              className="text-lg font-semibold text-zinc-900 dark:text-zinc-100"
               ariaLabel="title"
             />
             <div className="text-xs font-mono text-zinc-500 flex items-center gap-1 mt-0.5">

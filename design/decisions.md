@@ -678,6 +678,15 @@ Latin-1 map.
   separate status/report view; "Ready / Now" screen (rank order ≠ execution order — a "next up" card misled);
   plan-execution view (duplicates the `under` filter).
 
+### A selected item the filter or lens hides is pinned below the tree / list, never inserted
+A row under "Not in current view" at the bottom of the pane, outside its scroll container, with the ancestors as a
+breadcrumb. It exists exactly while the item is selected and missing from the pane's rows; a filter change that matches
+it shows it in place and flashes it.
+- **Why:** a jump to a filtered-out item otherwise opens details with no anchor and no reason; derived from selection +
+  rows, so every exit (another selection, a matching filter, leaving the page) needs no state or timer of its own.
+- **Rejected:** a toast alone (gone before it helps, selection still unanchored); un-filtering the item into the tree
+  (the pane then lies about what the filter matches); a "clear filter" button on the row (the filter controls do that).
+
 ### Stay on mermaid 11; 12 is parked
 - **Why:** 12 hard-depends on `elkjs` (EPL-2.0, ~1.5 MB) for a layout Knit would switch off; 11 gets backported security fixes.
   The move to 12 is planned ([planned.md > Mermaid 12](planned.md#mermaid-12)); until then a low advisory fixed only
@@ -686,6 +695,29 @@ Latin-1 map.
 ### A glyph only where it encodes a value; a scalar default gets none
 `normal` priority shows no glyph; static fields (assignee, effort, dates) carry no icon; item types always show their type icon.
 - **Why:** a static glyph is decoration and competes with the glyphs that carry state.
+
+### A cut-off title gets the native `title` tooltip; a header wraps its actions before cutting the title
+Details headers clamp the title to two lines (actions drop to their own line first); tree rows stay one line. Both carry
+the full title as a native `title`, in front of any existing tooltip text.
+- **Why:** browsers draw the native tooltip wrapped and kept on screen, so it serves a narrow pane with no code of its own.
+- **Rejected:** an SPA tooltip component (a second positioning layer for what the browser already does); a fixed
+  `basis-56` floor for the title group (cut the title long before the actions wrapped).
+
+### Doc controls stack above the outline rail
+The edit pen and the "Top of the doc" button sit in the outline column's header, above the rail; the editor's outline
+has the top button too.
+- **Why:** the outline overlay opens downward from the rail and would cover anything below it while open.
+- **Rejected:** the top button below the rail (covered by the open overlay); a `z`-raised button over the overlay
+  (hides the rows' right edge).
+
+### One key per doc action, rendered view and editor alike: Ctrl+O outline, Ctrl+Home top
+Cmd on a Mac, plus Cmd+↑ for top (laptops lack Home). Live while a doc shows its outline, whatever has focus; the most
+recently mounted doc answers. Ctrl+O fires from a text field too; Ctrl+Home there is left to the field.
+- **Why:** one key to learn instead of a bare key for reading and a chord for editing; a chord never types, so it needs
+  no typing guard. Ctrl+Home is already the editor's doc-start key; Ctrl+O's "open file" is meaningless in the app.
+- **Rejected:** bare `o` / `t` (type in the editor, so a second key per action); Ctrl+T (Chrome's new tab, not
+  overridable); Ctrl+Shift+O / Ctrl+Shift+T (browser-reserved: bookmarks, reopen tab); Alt+O / Alt+T (Option types
+  on a Mac; Alt+T opens Firefox's Tools menu); `Home` (the open outline's first-section key).
 
 ## Build & packaging
 
@@ -789,6 +821,13 @@ High / critical advisories fail: NuGet via `WarningsAsErrors` under `CI=true`, n
 - **Why:** an advisory published overnight would turn every unrelated PR red; Dependabot security updates cover the
   time in between.
 - **Rejected:** `npm audit` per PR.
+
+### Install docs split by reader: `INSTALL.md` changes the machine, `FIRST-STEPS.md` is first use
+`INSTALL.md`: binary, skills, update, uninstall. `FIRST-STEPS.md`: first repo, setups, the skills as the manual. Release
+notes link both at the tag.
+- **Why:** someone upgrading doesn't wade through onboarding, a new user not through platform caveats.
+- **Rejected:** a repo-page tab (GitHub shows only its fixed community-health files); a README section (the README
+  stays short).
 
 ## Testing
 

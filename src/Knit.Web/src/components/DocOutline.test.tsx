@@ -22,11 +22,11 @@ function Doc({ body = BODY, enabled = true, minHeadings }: { body?: string; enab
   )
 }
 
-const rail = () => screen.getByRole('button', { name: 'Outline (o)' })
+const rail = () => screen.getByRole('button', { name: 'Outline (Ctrl+O)' })
 const row = (name: string) => screen.getByRole('button', { name })
-const press = (key: string, target: Element = document.activeElement ?? document.body) =>
+const press = (key: string, target: Element = document.activeElement ?? document.body, mods: KeyboardEventInit = {}) =>
   act(() => {
-    fireEvent.keyDown(target, { key })
+    fireEvent.keyDown(target, { key, ...mods })
   })
 
 // The test body renders without source lines, so a jump scrolls the heading itself.
@@ -55,16 +55,16 @@ describe('DocOutline', () => {
     expect(['Goals', 'Scope', 'Risks'].map((n) => row(n).dataset.outlineId)).toEqual(['goals', 'scope', 'risks'])
   })
 
-  it('`o` opens the outline on the first heading', () => {
+  it('Ctrl+O opens the outline on the first heading', () => {
     render(<Doc />)
-    press('o', document.body)
+    press('o', document.body, { ctrlKey: true })
     expect(document.activeElement).toBe(row('Goals'))
     expect(rail().getAttribute('aria-expanded')).toBe('true')
   })
 
   it('↑/↓ and Home / End jump straight to the section', () => {
     render(<Doc />)
-    press('o', document.body)
+    press('o', document.body, { ctrlKey: true })
     press('ArrowDown')
     expect(document.activeElement).toBe(row('Scope'))
     expect(row('Scope').getAttribute('aria-current')).toBe('location')
@@ -89,7 +89,7 @@ describe('DocOutline', () => {
     const writeText = vi.fn().mockResolvedValue(undefined)
     Object.assign(navigator, { clipboard: { writeText } })
     render(<Doc />)
-    press('o', document.body)
+    press('o', document.body, { ctrlKey: true })
     press('ArrowDown')
     press('c')
     expect(writeText).toHaveBeenCalledWith('design:web#scope')
@@ -99,19 +99,21 @@ describe('DocOutline', () => {
     render(<Doc />)
     const before = screen.getByRole('button', { name: 'elsewhere' })
     before.focus()
-    press('o', before)
+    press('o', before, { ctrlKey: true })
     expect(document.activeElement).toBe(row('Goals'))
     press('Escape')
     expect(document.activeElement).toBe(before)
     expect(rail().getAttribute('aria-expanded')).toBe('false')
   })
 
-  it('`o` is text while typing', () => {
+  it('Ctrl+O opens it from a text field too; plain `o` types', () => {
     render(<Doc />)
     const input = screen.getByRole('textbox', { name: 'typing' })
     input.focus()
     press('o', input)
     expect(document.activeElement).toBe(input)
+    press('o', input, { ctrlKey: true })
+    expect(document.activeElement).toBe(row('Goals'))
   })
 
   it('the pin persists; a narrow pane keeps the overlay', () => {
@@ -166,11 +168,42 @@ describe('DocOutline', () => {
     vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(1000)
     render(<Doc />)
     fireEvent.click(screen.getByRole('button', { name: /^Pin outline/ }))
-    expect(screen.queryByRole('button', { name: 'Outline (o)' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Outline (Ctrl+O)' })).toBeNull()
     const outside = screen.getByRole('button', { name: 'elsewhere' })
     act(() => outside.focus())
     fireEvent.pointerDown(outside)
     expect(screen.getByRole('navigation', { name: 'Outline' }).className).not.toContain('invisible')
+  })
+
+  it('the top button scrolls the doc to its first line and clears the section hash', () => {
+    window.history.replaceState(null, '', '#risks')
+    render(
+      <div data-testid="scroller" style={{ overflowY: 'auto' }}>
+        <Doc />
+      </div>,
+    )
+    const scroller = screen.getByTestId('scroller')
+    scroller.scrollTop = 500
+    fireEvent.click(screen.getByRole('button', { name: 'Top of the doc' }))
+    expect(scroller.scrollTop).toBe(0)
+    expect(window.location.hash).toBe('')
+  })
+
+  it('Ctrl+Home goes to the top too, but is left to a text field', () => {
+    render(
+      <div data-testid="scroller" style={{ overflowY: 'auto' }}>
+        <Doc />
+      </div>,
+    )
+    const scroller = screen.getByTestId('scroller')
+    scroller.scrollTop = 500
+    const input = screen.getByRole('textbox', { name: 'typing' })
+    press('Home', input, { ctrlKey: true })
+    expect(scroller.scrollTop).toBe(500)
+    press('t', document.body)
+    expect(scroller.scrollTop).toBe(500)
+    press('Home', document.body, { ctrlKey: true })
+    expect(scroller.scrollTop).toBe(0)
   })
 
   it('hides below the heading threshold and while editing', () => {

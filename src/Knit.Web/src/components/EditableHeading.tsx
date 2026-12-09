@@ -24,6 +24,9 @@ interface Props {
  * The `<h1>` stays *outside* the button (a button's content model is phrasing
  * content) and the button is named by the title it shows, not by "Edit title",
  * so navigating by heading still reads the title.
+ *
+ * The title wraps onto at most two lines; its tooltip carries the whole title
+ * for one cut off beyond that.
  */
 export function EditableHeading({
   value,
@@ -42,11 +45,12 @@ export function EditableHeading({
           label={ariaLabel}
           required={!allowEmpty}
           nameFromContent
+          wrap
           onCommit={onCommit}
           inputClassName={className}
         />
       ) : (
-        value
+        <span className="min-w-0 line-clamp-2 break-words" title={value}>{value}</span>
       )}
     </h1>
   )

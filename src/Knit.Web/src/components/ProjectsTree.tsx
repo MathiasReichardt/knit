@@ -403,6 +403,7 @@ function ProjectSection({
           onSelect={() => project && onSelectItem(project.item.id)}
           disabled={!project}
           className="min-w-0 flex-1 text-left font-medium text-sm truncate"
+          title={title}
         >
           {title}
         </RowLink>
@@ -806,6 +807,7 @@ function DocNode({
           search={{ doc: `${project}/${node.path}` }}
           onSelect={() => onSelectDoc(project, node.path)}
           className="min-w-0 flex-1 text-left truncate"
+          title={node.name}
         >
           {node.name}
         </RowLink>
@@ -1095,6 +1097,7 @@ function MilestoneRow({
         search={{ mp: project, ms: milestone.slug }}
         onSelect={onSelect}
         className="min-w-0 flex-1 text-left truncate"
+        title={milestone.title}
       >
         {milestone.title}
       </RowLink>
@@ -1208,6 +1211,7 @@ function ItemNode({ node, depth, itemMilestone, selectedId, onSelectItem, expand
           search={{ id: item.id }}
           onSelect={() => onSelectItem(item.id)}
           className="min-w-0 flex-1 text-left truncate"
+          title={item.title}
         >
           {item.title}
         </RowLink>

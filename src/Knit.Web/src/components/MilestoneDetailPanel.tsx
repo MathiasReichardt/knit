@@ -128,13 +128,15 @@ function MilestoneBody({ m, onSelectItem }: { m: MilestoneDetail; onSelectItem: 
             <TargetEditor value={m.target} onCommit={(next) => void quickPatch({ target: next })} />
           </span>
         </div>
-        <div className="mt-1 flex items-start gap-2">
-          <EditableHeading
-            value={m.title}
-            onCommit={(next) => void quickPatch({ title: next })}
-            className="text-lg font-semibold text-zinc-800 dark:text-zinc-100 truncate"
-            ariaLabel="milestone title"
-          />
+        <div className="mt-1 flex flex-wrap items-start gap-2">
+          <div className="flex grow basis-auto min-w-0">
+            <EditableHeading
+              value={m.title}
+              onCommit={(next) => void quickPatch({ title: next })}
+              className="text-lg font-semibold text-zinc-800 dark:text-zinc-100"
+              ariaLabel="milestone title"
+            />
+          </div>
           <div className="flex items-center gap-1 shrink-0">
             <button
               type="button"

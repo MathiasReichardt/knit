@@ -37,19 +37,17 @@ export function headingAtLine(items: readonly { id: string; line: number }[], li
   return active
 }
 
-type ShortcutEvent = Pick<KeyboardEvent, 'key' | 'code' | 'ctrlKey' | 'shiftKey' | 'altKey' | 'metaKey' | 'getModifierState'>
+type ShortcutEvent = Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'shiftKey' | 'altKey' | 'metaKey' | 'getModifierState'>
 
-/** The editor's outline key: Ctrl+Shift+O, or Alt+O where the browser keeps the former. */
-export function isEditorOutlineKey(e: ShortcutEvent): boolean {
-  // AltGr reports as Ctrl+Alt on Windows and types letters (ó on Polish layouts).
-  if (e.metaKey || e.getModifierState('AltGraph')) return false
-  if (e.ctrlKey && e.shiftKey && !e.altKey) return e.key.toLowerCase() === 'o'
-  // By position: Option+O types ø on a Mac.
-  if (e.altKey && !e.ctrlKey && !e.shiftKey) return e.code === 'KeyO'
-  return false
+const onlyMod = (e: ShortcutEvent) =>
+  (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && !e.getModifierState('AltGraph')
+
+/** The outline key, rendered view and editor alike: Ctrl+O (Cmd+O on a Mac). */
+export function isOutlineShortcut(e: ShortcutEvent): boolean {
+  return onlyMod(e) && e.key.toLowerCase() === 'o'
 }
 
-/** The rendered view's outline key: a bare `o`. */
-export function isViewOutlineKey(e: ShortcutEvent): boolean {
-  return !e.ctrlKey && !e.metaKey && !e.altKey && e.key === 'o'
+/** The top-of-doc key: Ctrl+Home, the editor's own doc-start key; on a Mac also Cmd+↑, as laptops lack Home. */
+export function isTopShortcut(e: ShortcutEvent): boolean {
+  return onlyMod(e) && (e.key === 'Home' || (e.metaKey && e.key === 'ArrowUp'))
 }

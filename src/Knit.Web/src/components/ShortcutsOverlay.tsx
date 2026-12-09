@@ -42,8 +42,8 @@ const GROUPS: Group[] = [
   {
     title: 'Outline',
     rows: [
-      { keys: ['o'], description: 'Open the outline of the text shown' },
-      { keys: ['Ctrl+Shift+O', 'Alt+O'], description: 'Open the outline in the editor' },
+      { keys: ['Ctrl+O'], description: 'Open the outline of the text shown or edited' },
+      { keys: ['Ctrl+Home'], description: 'Back to the top of the text shown or edited' },
       { keys: ['↑', '↓'], description: 'Jump to the previous / next section' },
       { keys: ['Home', 'End'], description: 'Jump to the first / last section' },
       { keys: ['c'], description: 'Copy the section link' },

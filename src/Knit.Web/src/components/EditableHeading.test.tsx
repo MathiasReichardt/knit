@@ -48,4 +48,14 @@ describe('EditableHeading', () => {
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('An ADR title')
     expect(screen.queryByRole('button')).toBeNull()
   })
+
+  it('puts the full title above the edit hint in the tooltip', () => {
+    setup()
+    expect(screen.getByRole('button', { name: 'Ship the thing' }).title).toBe('Ship the thing\nEdit title')
+  })
+
+  it('shows the full title as tooltip when not editable', () => {
+    setup('An ADR title', false)
+    expect(screen.getByTitle('An ADR title').textContent).toBe('An ADR title')
+  })
 })

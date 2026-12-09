@@ -117,7 +117,7 @@ function DocBody({
       <div className="px-4 py-3 border-b border-zinc-200 dark:border-zinc-800">
         <div className="flex items-center gap-2">
           <Icon className="h-4 w-4 text-zinc-500 shrink-0" aria-hidden />
-          <span className="font-mono text-sm text-zinc-700 dark:text-zinc-200 truncate">{path}</span>
+          <span className="font-mono text-sm text-zinc-700 dark:text-zinc-200 truncate" title={path}>{path}</span>
           {path === README_DOC && (
             <CopyRefIconButton value={bodyRef(`project:${project}`)} title="Copy ref for body text" />
           )}

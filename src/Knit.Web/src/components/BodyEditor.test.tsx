@@ -45,9 +45,9 @@ describe('BodyEditor outline', () => {
     await waitFor(() => expect(row('Scope')).toBeTruthy())
   })
 
-  it('Ctrl+Shift+O opens it; ↓ puts the cursor on the heading; Esc returns to the editor there', () => {
+  it('Ctrl+O opens it; ↓ puts the cursor on the heading; Esc returns to the editor there', () => {
     const { view, onCancel } = setup()
-    press(view.contentDOM, { key: 'O', code: 'KeyO', ctrlKey: true, shiftKey: true })
+    press(view.contentDOM, { key: 'o', ctrlKey: true })
     expect(document.activeElement).toBe(row('Goals'))
     press(row('Goals'), { key: 'ArrowDown' })
     expect(document.activeElement).toBe(row('Risks'))
@@ -65,10 +65,27 @@ describe('BodyEditor outline', () => {
     await waitFor(() => expect(row('Scope')).toBeTruthy())
   })
 
-  it('Alt+O opens it too', () => {
+  it('Cmd+O opens it too', () => {
     const { view } = setup()
-    press(view.contentDOM, { key: 'ø', code: 'KeyO', altKey: true })
+    press(view.contentDOM, { key: 'o', metaKey: true })
     expect(document.activeElement).toBe(row('Goals'))
+  })
+
+  it('the top button and Ctrl+Home from the outline put the cursor on the first line, back in the editor', () => {
+    const { view, onCancel } = setup()
+    const top = screen.getByRole('button', { name: 'Top of the doc' })
+    expect(top.getAttribute('aria-keyshortcuts')).toBe('Control+Home Meta+Home Meta+ArrowUp')
+    act(() => view.dispatch({ selection: { anchor: view.state.doc.length } }))
+    fireEvent.click(top)
+    expect(cursorLine(view)).toBe(1)
+    expect(view.contentDOM.contains(document.activeElement)).toBe(true)
+    press(view.contentDOM, { key: 'o', ctrlKey: true })
+    press(row('Goals'), { key: 'ArrowDown' })
+    expect(cursorLine(view)).toBe(5)
+    press(row('Risks'), { key: 'Home', ctrlKey: true })
+    expect(cursorLine(view)).toBe(1)
+    expect(view.contentDOM.contains(document.activeElement)).toBe(true)
+    expect(onCancel).not.toHaveBeenCalled()
   })
 
   it('a row click hands the cursor back to the editor on the heading', () => {
@@ -86,7 +103,7 @@ describe('BodyEditor outline', () => {
     fireEvent.click(row('Risks'), { detail: 1 })
     await waitFor(() => expect(flashed()).toEqual(['## Risks']))
     await waitFor(() => expect(flashed()).toEqual([]), { timeout: 2500 })
-    press(view.contentDOM, { key: 'O', code: 'KeyO', ctrlKey: true, shiftKey: true })
+    press(view.contentDOM, { key: 'o', ctrlKey: true })
     press(document.activeElement!, { key: 'ArrowDown' })
     await new Promise((r) => setTimeout(r, 50))
     expect(flashed()).toEqual([])

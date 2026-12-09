@@ -22,11 +22,11 @@ describe('ShortcutsOverlay', () => {
     expect(titles).toEqual(['Global', 'Navigation', 'Outline', 'Editor'])
   })
 
-  it('lists the outline keys apart from `g o`', () => {
+  it('lists one outline key and one top key for view and editor alike', () => {
     useDialogs.setState({ shortcutsOpen: true })
     render(<ShortcutsOverlay />)
-    expect(keysOf('Outline', 'Open the outline of the text shown')).toEqual(['o'])
-    expect(keysOf('Outline', 'Open the outline in the editor')).toEqual(['Ctrl+Shift+O', 'Alt+O'])
+    expect(keysOf('Outline', 'Open the outline of the text shown or edited')).toEqual(['Ctrl+O'])
+    expect(keysOf('Outline', 'Back to the top of the text shown or edited')).toEqual(['Ctrl+Home'])
     expect(keysOf('Navigation', 'Overview (landing page)')).toEqual(['g', 'o'])
     expect(keysOf('Editor', 'Save')).toEqual(['Ctrl+S'])
   })

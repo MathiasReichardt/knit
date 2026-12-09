@@ -2,14 +2,13 @@ import { useEffect, useMemo, useRef, type ReactNode, type RefObject } from 'reac
 import { flushSync } from 'react-dom'
 import type { LucideIcon } from 'lucide-react'
 import { extractOutline } from '../lib/outline'
+import { replaceUrlHash } from '../lib/sectionLink'
 import { activeHeadingId, holdHeading, scrollParent, scrollerTop } from '../lib/editPlace'
 import { flashIn } from '../lib/headingFlash'
-import { isViewOutlineKey } from '../lib/outlineNav'
 import { EditBodyButton } from './EditBodyButton'
-import { OutlinePanel, type OutlineDriver, type OutlineShortcut } from './OutlinePanel'
+import { OutlinePanel, type OutlineDriver } from './OutlinePanel'
 import type { OutlineEntry } from './OutlineRows'
-
-const VIEW_SHORTCUT: OutlineShortcut = { aria: 'o', label: 'o', matches: isViewOutlineKey }
+import { TopButton } from './TopButton'
 
 /** A section after the body (an item's Links, Comments): the element with `id`, its header the first child. */
 export interface OutlineTail {
@@ -61,14 +60,25 @@ export function DocOutline({ body, docRef, enabled = true, minHeadings = 1, tail
           items={items}
           docRef={docRef}
           driver={driver}
-          shortcut={VIEW_SHORTCUT}
-          // The edit pen sits above the rail, so the overlay never covers it.
-          header={onEdit && <div className="h-6 mb-2 flex justify-end"><EditBodyButton inline onClick={onEdit} /></div>}
-          reserve={onEdit ? 48 : 8}
+          // The edit pen and top button sit above the rail, so the overlay never covers them.
+          header={
+            <div className="mb-2 flex flex-col items-end gap-2">
+              {onEdit && <EditBodyButton inline onClick={onEdit} />}
+              <TopButton onTop={() => toTop(contentRef.current)} />
+            </div>
+          }
+          reserve={onEdit ? 72 : 40}
         />
       )}
     </div>
   )
+}
+
+function toTop(content: HTMLElement | null) {
+  if (!content) return
+  scrollParent(content).scrollTop = 0
+  // Already at the top, no scroll event fires to clear it.
+  replaceUrlHash(null)
 }
 
 function useRenderedDriver(

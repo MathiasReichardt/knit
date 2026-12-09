@@ -24,7 +24,7 @@ client engagements, follow-ups), not only software. See
 | Section | What's in it |
 |---|---|
 | [Why Knit](#why-knit) · [Status](#status) | What it is for, how far along it is |
-| [Install](#install) · [Quick start](#quick-start) | Get the binary, set up a repo, first steps |
+| [Install](#install) · [Quick start](#quick-start) | Get the binary, set up a repo — in full: [INSTALL.md](INSTALL.md), [FIRST-STEPS.md](FIRST-STEPS.md) |
 | [Demo](#demo-robot-factory-seed) | A seeded sample project to explore |
 | [For AI agents](#for-ai-agents) | The bundled agent skills and how to install them |
 | [Concepts](#concepts) | Items, planning, the knowledge base, designs |
@@ -76,7 +76,8 @@ Keeping the binary next to a project instead? Name the folder `.knit-bin`
 of binaries sitting where the tool looks for a tracker is confusing at best.
 
 Full steps — PATH, macOS quarantine, skills, updating — in
-[INSTALL.md](INSTALL.md). Until the first release is published, build the binary
+[INSTALL.md](INSTALL.md); your first repo and the tracker setups in
+[FIRST-STEPS.md](FIRST-STEPS.md). Until the first release is published, build the binary
 from source — see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Quick start
@@ -92,7 +93,8 @@ Codex, OpenCode, recognized by their folders in the repo or your home dir;
 Claude Code if it finds none — either globally or into this repo, and offers a `## Knit` section in
 `CLAUDE.md` / `AGENTS.md` so an agent discovers the tracker. From there, ask
 your agent to plan and track work in Knit. Details and other agents:
-[For AI agents](#for-ai-agents); every install step in [INSTALL.md](INSTALL.md).
+[For AI agents](#for-ai-agents); every install step in [INSTALL.md](INSTALL.md), first use in
+[FIRST-STEPS.md](FIRST-STEPS.md).
 
 ### First steps in the CLI
 
