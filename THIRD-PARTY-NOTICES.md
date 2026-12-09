@@ -50,13 +50,13 @@ with the executable rather than depending on this repo.
 |---|---|---|---|---|
 | FunicularSwitch | 6.5.0 | MIT | bluehands GmbH & Co.mmunication KG | https://github.com/bluehands/Funicular-Switch |
 | FunicularSwitch.Analyzers | 1.0.0 | MIT | bluehands GmbH & Co.mmunication KG | https://github.com/bluehands/Funicular-Switch |
-| Microsoft.Extensions.FileProviders.Abstractions | 10.0.9 | MIT | © Microsoft Corporation. All rights reserved. | https://dot.net/ |
-| Microsoft.Extensions.FileProviders.Embedded | 10.0.9 | MIT | © Microsoft Corporation. All rights reserved. | https://asp.net/ |
-| Microsoft.Extensions.Primitives | 10.0.9 | MIT | © Microsoft Corporation. All rights reserved. | https://dot.net/ |
-| Spectre.Console | 0.57.1 | MIT | Patrik Svensson, Phil Scott, Nils Andresen, Cédric Luthi | https://github.com/spectreconsole/spectre.console |
-| Spectre.Console.Ansi | 0.57.1 | MIT | Patrik Svensson, Phil Scott, Nils Andresen, Cédric Luthi | https://github.com/spectreconsole/spectre.console |
-| System.CommandLine | 2.0.9 | MIT | © Microsoft Corporation. All rights reserved. | https://github.com/dotnet/command-line-api |
-| System.IO.Hashing | 10.0.9 | MIT | © Microsoft Corporation. All rights reserved. | https://dot.net/ |
+| Microsoft.Extensions.FileProviders.Abstractions | 10.0.15 | MIT | © Microsoft Corporation. All rights reserved. | https://dot.net/ |
+| Microsoft.Extensions.FileProviders.Embedded | 10.0.15 | MIT | © Microsoft Corporation. All rights reserved. | https://asp.net/ |
+| Microsoft.Extensions.Primitives | 10.0.15 | MIT | © Microsoft Corporation. All rights reserved. | https://dot.net/ |
+| Spectre.Console | 0.57.2 | MIT | Patrik Svensson, Phil Scott, Nils Andresen, Cédric Luthi | https://github.com/spectreconsole/spectre.console |
+| Spectre.Console.Ansi | 0.57.2 | MIT | Patrik Svensson, Phil Scott, Nils Andresen, Cédric Luthi | https://github.com/spectreconsole/spectre.console |
+| System.CommandLine | 2.0.15 | MIT | © Microsoft Corporation. All rights reserved. | https://github.com/dotnet/command-line-api |
+| System.IO.Hashing | 10.0.15 | MIT | © Microsoft Corporation. All rights reserved. | https://dot.net/ |
 
 Total: 9 packages.
 
@@ -76,12 +76,12 @@ notices for code they include.
 
 <!-- npm-list:start -->
 
-### MIT (143)
+### MIT (144)
 
 - **@antfu/install-pkg** 1.1.0 — Copyright (c) 2021 Anthony Fu <https://github.com/antfu>
 - **@braintree/sanitize-url** 7.1.2 — Copyright (c) 2017 Braintree
 - **@codemirror/autocomplete** 6.20.3 — Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others
-- **@codemirror/commands** 6.10.4 — Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others
+- **@codemirror/commands** 6.11.1 — Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others
 - **@codemirror/lang-cpp** 6.0.3 — Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others
 - **@codemirror/lang-css** 6.3.1 — Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others
 - **@codemirror/lang-go** 6.0.1 — Copyright (C) 2024 by Marijn Haverbeke <marijn@haverbeke.berlin> and others
@@ -89,20 +89,21 @@ notices for code they include.
 - **@codemirror/lang-javascript** 6.2.5 — Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others
 - **@codemirror/lang-json** 6.0.2 — Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others
 - **@codemirror/lang-less** 6.0.2 — Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others
-- **@codemirror/lang-markdown** 6.5.0 — Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others
+- **@codemirror/lang-markdown** 6.5.2 — Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others
 - **@codemirror/lang-python** 6.2.1 — Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others
 - **@codemirror/lang-rust** 6.0.2 — Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others
 - **@codemirror/lang-sass** 6.0.2 — Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others
 - **@codemirror/lang-sql** 6.10.0 — Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others
 - **@codemirror/lang-xml** 6.1.0 — Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others
 - **@codemirror/lang-yaml** 6.1.3 — Copyright (C) 2024 by Marijn Haverbeke <marijn@haverbeke.berlin> and others
-- **@codemirror/language** 6.12.3 — Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others
-- **@codemirror/legacy-modes** 6.5.3 — Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others
+- **@codemirror/language** 6.13.1 — Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others
+- **@codemirror/legacy-modes** 6.5.5 — Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others
 - **@codemirror/lint** 6.9.7 — Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others
 - **@codemirror/search** 6.7.1 — Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others
-- **@codemirror/state** 6.7.0 — Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others
+- **@codemirror/state** 6.7.6 — Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others
+- **@codemirror/streamparser** 6.0.0 — Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others
 - **@codemirror/theme-one-dark** 6.1.3 — Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others
-- **@codemirror/view** 6.43.2 — Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others
+- **@codemirror/view** 6.43.15 — Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others
 - **@dnd-kit/accessibility** 3.1.1 — Copyright (c) 2021, Claudéric Demers
 - **@dnd-kit/core** 6.3.1 — Copyright (c) 2021, Claudéric Demers
 - **@dnd-kit/sortable** 10.0.0 — Copyright (c) 2021, Claudéric Demers
@@ -127,13 +128,13 @@ notices for code they include.
 - **@marijn/find-cluster-break** 1.0.2 — Copyright (C) 2024 by Marijn Haverbeke <marijn@haverbeke.berlin>
 - **@mermaid-js/parser** 1.2.1 — Copyright (c) 2023 Yokozuna59
 - **@tailwindcss/typography** 0.5.20 — Copyright (c) Tailwind Labs, Inc.
-- **@tanstack/history** 1.162.0 — Copyright (c) 2021-present Tanner Linsley
-- **@tanstack/query-core** 5.101.1 — Copyright (c) 2021-present Tanner Linsley
-- **@tanstack/react-query** 5.101.1 — Copyright (c) 2021-present Tanner Linsley
-- **@tanstack/react-router** 1.170.16 — Copyright (c) 2021-present Tanner Linsley
-- **@tanstack/react-store** 0.9.3 — Copyright (c) 2021 Tanner Linsley
-- **@tanstack/router-core** 1.171.13 — Copyright (c) 2021-present Tanner Linsley
-- **@tanstack/store** 0.9.3 — Copyright (c) 2021 Tanner Linsley
+- **@tanstack/history** 1.162.5 — Copyright (c) 2021-present Tanner Linsley
+- **@tanstack/query-core** 5.108.7 — Copyright (c) 2021-present Tanner Linsley
+- **@tanstack/react-query** 5.108.7 — Copyright (c) 2021-present Tanner Linsley
+- **@tanstack/react-router** 1.171.0 — Copyright (c) 2021-present Tanner Linsley
+- **@tanstack/react-store** 0.11.2 — Copyright (c) 2021 Tanner Linsley
+- **@tanstack/router-core** 1.172.0 — Copyright (c) 2021-present Tanner Linsley
+- **@tanstack/store** 0.11.2 — Copyright (c) 2021 Tanner Linsley
 - **@types/d3** 7.4.3 — Copyright (c) Microsoft Corporation.
 - **@types/d3-array** 3.2.2 — Copyright (c) Microsoft Corporation.
 - **@types/d3-axis** 3.0.6 — Copyright (c) Microsoft Corporation.
@@ -165,7 +166,7 @@ notices for code they include.
 - **@types/d3-timer** 3.0.2 — Copyright (c) Microsoft Corporation.
 - **@types/d3-transition** 3.0.9 — Copyright (c) Microsoft Corporation.
 - **@types/d3-zoom** 3.0.8 — Copyright (c) Microsoft Corporation.
-- **@types/dompurify** 3.0.5 — Copyright (c) Microsoft Corporation.
+- **@types/dompurify** 3.2.0 — Copyright (c) Microsoft Corporation.
 - **@types/geojson** 7946.0.16 — Copyright (c) Microsoft Corporation.
 - **@types/react** 19.2.17 — Copyright (c) Microsoft Corporation.
 - **@types/trusted-types** 2.0.7 — Copyright (c) Microsoft Corporation.
@@ -194,7 +195,7 @@ notices for code they include.
 - **layout-base** 2.0.1 — Copyright (c) 2019 iVis@Bilkent
 - **layout-base** 1.0.2 — Copyright (c) 2019 iVis@Bilkent
 - **lodash-es** 4.18.1 — John-David Dalton <john.david.dalton@gmail.com>
-- **marked** 18.0.5 — Copyright (c) 2018+, MarkedJS (https://github.com/markedjs/)
+- **marked** 18.4.1 — Copyright (c) 2018+, MarkedJS (https://github.com/markedjs/)
 - **marked** 16.4.2 — Copyright (c) 2018+, MarkedJS (https://github.com/markedjs/)
 - **mermaid** 11.17.2 — Copyright (c) 2014 - 2022 Knut Sveidqvist
 - **package-manager-detector** 1.6.0 — Copyright (c) 2020-PRESENT Anthony Fu <https://github.com/antfu>
@@ -202,17 +203,17 @@ notices for code they include.
 - **points-on-curve** 0.2.0 — Copyright (c) 2020 Preet Shihn
 - **points-on-path** 0.2.1 — Copyright (c) 2020 Preet
 - **postcss-selector-parser** 6.0.10 — Copyright (c) Ben Briggs <beneb.info@gmail.com> (http://beneb.info)
-- **react** 19.2.7 — Copyright (c) Meta Platforms, Inc. and affiliates.
-- **react-dom** 19.2.7 — Copyright (c) Meta Platforms, Inc. and affiliates.
+- **react** 19.3.1 — Copyright (c) Meta Platforms, Inc. and affiliates.
+- **react-dom** 19.3.1 — Copyright (c) Meta Platforms, Inc. and affiliates.
 - **roughjs** 4.6.6 — Copyright (c) 2019 Preet Shihn
 - **safer-buffer** 2.1.2 — Copyright (c) 2018 Nikita Skovoroda <chalkerx@gmail.com>
-- **scheduler** 0.27.0 — Copyright (c) Meta Platforms, Inc. and affiliates.
+- **scheduler** 0.28.0 — Copyright (c) Meta Platforms, Inc. and affiliates.
 - **seroval** 1.8.2 — MIT License Copyright (c) 2025 Alexis Munsayac <alexis.munsayac@gmail.com>
 - **seroval-plugins** 1.8.0 — MIT License Copyright (c) 2025 Alexis Munsayac <alexis.munsayac@gmail.com>
 - **strictdom** 1.0.1 — Wilson Page
 - **style-mod** 4.1.3 — Copyright (C) 2018 by Marijn Haverbeke <marijn@haverbeke.berlin> and others
 - **stylis** 4.4.0 — Copyright (c) 2016-present Sultan Tarimo
-- **tailwindcss** 4.3.1 — Copyright (c) Tailwind Labs, Inc.
+- **tailwindcss** 4.3.5 — Copyright (c) Tailwind Labs, Inc.
 - **tinyexec** 1.2.4 — Copyright (c) 2024 Tinylibs
 - **ts-dedent** 2.3.0 — Copyright (c) 2018 Tamino Martinius
 - **use-sync-external-store** 1.6.0 — Copyright (c) Meta Platforms, Inc. and affiliates.
@@ -220,7 +221,7 @@ notices for code they include.
 - **uuid** 14.0.1 — Copyright (c) 2010-2020 Robert Kieffer and other contributors
 - **w3c-keyname** 2.2.8 — Copyright (C) 2016 by Marijn Haverbeke <marijn@haverbeke.berlin> and others
 - **zod** 4.6.7 — Copyright (c) 2025 Colin McDonnell
-- **zustand** 5.0.14 — Copyright (c) 2019 Paul Henschel
+- **zustand** 5.1.0 — Copyright (c) 2019 Paul Henschel
 
 ### ISC (34)
 
@@ -257,7 +258,7 @@ notices for code they include.
 - **delaunator** 5.1.0 — Copyright (c) 2026, Mapbox
 - **internmap** 1.0.1 — Copyright 2021 Mike Bostock
 - **internmap** 2.0.3 — Copyright 2021 Mike Bostock
-- **lucide-react** 1.21.0 — Copyright (c) 2026 Lucide Icons and Contributors
+- **lucide-react** 1.89.0 — Copyright (c) 2026 Lucide Icons and Contributors
 
 ### BSD-3-Clause (6)
 
@@ -271,7 +272,7 @@ notices for code they include.
 ### Apache-2.0 (2)
 
 - **@chevrotain/types** 11.1.2 — Shahar Soel
-- **dompurify** 3.4.18 — Dr.-Ing. Mario Heiderich, Cure53 <mario@cure53.de> (https://cure53.de/) *(dual-licensed `MPL-2.0 OR Apache-2.0`; Apache-2.0 elected)*
+- **dompurify** 3.5.1 — Dr.-Ing. Mario Heiderich, Cure53 <mario@cure53.de> (https://cure53.de/) *(dual-licensed `MPL-2.0 OR Apache-2.0`; Apache-2.0 elected)*
 
 ### 0BSD (1)
 
@@ -286,7 +287,7 @@ _Unlicense imposes no attribution condition; listed for completeness._
 - **isbot** 5.1.44
 - **robust-predicates** 3.0.3 — Vladimir Agafonkin
 
-Total: 188 packages.
+Total: 189 packages.
 
 <!-- npm-list:end -->
 
