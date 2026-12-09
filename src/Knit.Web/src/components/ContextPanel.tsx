@@ -283,12 +283,14 @@ function Section({
   )
 }
 
-function Breadcrumb({
+export function Breadcrumb({
   parentChain,
   onSelectItem,
+  keepSearch = false,
 }: {
   parentChain: { id: string; shortId: string; title: string }[]
   onSelectItem: (id: string) => void
+  keepSearch?: boolean
 }) {
   if (parentChain.length === 0) return null
   return (
@@ -298,6 +300,7 @@ function Breadcrumb({
           <RowLink
             to="/items"
             search={{ id: p.id }}
+            keepSearch={keepSearch}
             onSelect={() => onSelectItem(p.id)}
             className="cursor-pointer text-blue-600 hover:underline dark:text-blue-400 truncate"
           >

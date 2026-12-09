@@ -44,6 +44,8 @@ import { DROP_OK } from '../lib/dropVerdict'
 import { DropCheckContext, dropAnnouncements, useDropCheck, type DropCheck } from '../hooks/useDropVerdict'
 import { useArrowNav } from '../hooks/useArrowNav'
 import { useAutoFocusOnData } from '../hooks/useAutoFocusOnData'
+import { useOutsideView } from '../hooks/useOutsideView'
+import { PinnedOutsideRow } from './PinnedOutsideRow'
 import type { NavRow } from '../lib/arrowNav'
 import { BlockMarkIcon } from './BlockMarkIcon'
 
@@ -69,6 +71,11 @@ export function ListView({ selectedId, onSelect }: Props) {
   // Taken as soon as it arrives; kept pending until the row is rendered, since
   // the list query may still be loading after the route change.
   const pendingJump = useRef<string | null>(null)
+  const idSet = useMemo(() => new Set(items.map((i) => i.id)), [items])
+  // A pinned item a filter change brings back is flashed like a jump.
+  const pinned = useOutsideView(selectedId, q.data ? idSet : null, (id) => {
+    pendingJump.current = id
+  })
   const revealTarget = useItemReveal((s) => s.target)
   useEffect(() => {
     const t = revealTarget ? useItemReveal.getState().take() : null
@@ -87,7 +94,6 @@ export function ListView({ selectedId, onSelect }: Props) {
   // Flat rows for the shared arrow-nav core. The list has no collapse, so rows
   // are never `expandable`; ←/→ degenerate to parent / first-child hops among
   // whatever rows are visible (a child present elsewhere in the sorted list).
-  const idSet = useMemo(() => new Set(items.map((i) => i.id)), [items])
   const navRows = useMemo<NavRow<ItemSummary>[]>(
     () =>
       items.map((i) => ({
@@ -189,11 +195,15 @@ export function ListView({ selectedId, onSelect }: Props) {
   if (q.isLoading) return <div className="p-3 text-sm text-zinc-500">Loading…</div>
   if (q.error) return <div className="p-3 text-sm text-red-600">Failed to load items</div>
 
+  const pinnedRow = pinned && selectedId ? <PinnedOutsideRow itemId={selectedId} onSelect={onSelect} /> : null
   if (items.length === 0) {
     return (
-      <div className="p-4 text-sm text-zinc-500 dark:text-zinc-400">
-        <p className="font-semibold mb-1">No items match</p>
-        <p>Adjust filters or create one from the CLI.</p>
+      <div className="flex flex-col h-full">
+        <div className="flex-1 p-4 text-sm text-zinc-500 dark:text-zinc-400">
+          <p className="font-semibold mb-1">No items match</p>
+          <p>Adjust filters or create one from the CLI.</p>
+        </div>
+        {pinnedRow}
       </div>
     )
   }
@@ -210,10 +220,10 @@ export function ListView({ selectedId, onSelect }: Props) {
         onDragEnd={onDragEnd}
         onDragCancel={() => setDrag(null)}
       >
-        <div className="relative h-full">
+        <div className="relative flex flex-col h-full">
           <div
             ref={scrollRef}
-            className="overflow-auto h-full focus:outline-none"
+            className="overflow-auto flex-1 min-h-0 focus:outline-none"
             tabIndex={0}
             onKeyDown={onKeyDown}
           >
@@ -302,6 +312,7 @@ export function ListView({ selectedId, onSelect }: Props) {
               </tbody>
             </table>
           </div>
+          {pinnedRow}
         {placing && <PlacingBadge />}
         </div>
         <DragOverlay>

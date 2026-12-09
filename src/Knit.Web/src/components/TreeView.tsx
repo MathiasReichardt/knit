@@ -49,6 +49,8 @@ import { DROP_OK } from '../lib/dropVerdict'
 import { DropCheckContext, dropAnnouncements, useDropCheck, type DropCheck } from '../hooks/useDropVerdict'
 import { useArrowNav } from '../hooks/useArrowNav'
 import { useAutoFocusOnData } from '../hooks/useAutoFocusOnData'
+import { useOutsideView } from '../hooks/useOutsideView'
+import { PinnedOutsideRow } from './PinnedOutsideRow'
 import type { NavRow } from '../lib/arrowNav'
 import { BlockMarkIcon } from './BlockMarkIcon'
 
@@ -253,6 +255,8 @@ export function TreeView({ selectedId, onSelect }: Props) {
   const armedFor = useRef<string | null>(null)
   // An explicit jump also opens the target itself and flashes its row.
   const jumpTo = useRef<string | null>(null)
+  // A pinned item a filter change brings back flashes too, without opening.
+  const flashFor = useRef<string | null>(null)
 
   const scrollToReveal = useCallback(() => {
     const id = pendingReveal.current
@@ -263,8 +267,9 @@ export function TreeView({ selectedId, onSelect }: Props) {
     if (el) {
       el.scrollIntoView({ block: 'nearest' })
       pendingReveal.current = null
-      if (jumpTo.current === id) {
+      if (jumpTo.current === id || flashFor.current === id) {
         jumpTo.current = null
+        flashFor.current = null
         flashIn(root, selector)
       }
     }
@@ -294,6 +299,20 @@ export function TreeView({ selectedId, onSelect }: Props) {
     jumpTo.current = t.id
   }, [revealTarget])
 
+  // Every item the tree holds counts as shown, collapsed or not — in `context`
+  // mode that includes a selected item kept only as an ancestor. Null until the
+  // unparented section has loaded too.
+  const unparentedLoaded = navQuery.unparented || !!unparentedQ.data
+  const shownIds = useMemo(
+    () => (treeQ.data && unparentedLoaded ? new Set(itemsById.keys()) : null),
+    [treeQ.data, unparentedLoaded, itemsById],
+  )
+  const pinned = useOutsideView(selectedId, shownIds, (id) => {
+    armedFor.current = id
+    pendingReveal.current = id
+    flashFor.current = id
+  })
+
   // Resolve an armed reveal: open the collapsed ancestors (and a jump target
   // itself), then scroll. Reruns on data / expand changes because the row may
   // not exist yet (URL-driven selection lands before the tree query resolves).
@@ -310,7 +329,7 @@ export function TreeView({ selectedId, onSelect }: Props) {
     }
     if (open.length > 0) expand(open)
     scrollToReveal()
-  }, [selectedId, revealTarget, nav, expanded, scrollToReveal, expand])
+  }, [selectedId, revealTarget, nav, expanded, shownIds, scrollToReveal, expand])
 
   useAutoFocusOnData(scrollRef, treeQ.data)
 
@@ -457,14 +476,18 @@ export function TreeView({ selectedId, onSelect }: Props) {
   }
 
   const tree = treeQ.data ?? []
+  const pinnedRow = pinned && selectedId ? <PinnedOutsideRow itemId={selectedId} onSelect={onSelect} /> : null
   if (tree.length === 0 && unparented.length === 0) {
     return (
-      <div className="p-4 text-sm text-zinc-500 dark:text-zinc-400">
-        <p className="font-semibold mb-1">No items match</p>
-        <p>Clear filters or create one from the CLI:</p>
-        <pre className="font-mono text-xs bg-zinc-100 dark:bg-zinc-900 rounded px-2 py-1.5 mt-1">
-          knit add task &quot;My first task&quot;
-        </pre>
+      <div className="flex flex-col h-full">
+        <div className="flex-1 p-4 text-sm text-zinc-500 dark:text-zinc-400">
+          <p className="font-semibold mb-1">No items match</p>
+          <p>Clear filters or create one from the CLI:</p>
+          <pre className="font-mono text-xs bg-zinc-100 dark:bg-zinc-900 rounded px-2 py-1.5 mt-1">
+            knit add task &quot;My first task&quot;
+          </pre>
+        </div>
+        {pinnedRow}
       </div>
     )
   }
@@ -576,6 +599,7 @@ export function TreeView({ selectedId, onSelect }: Props) {
           </DragOverlay>
         </DndContext>
       </DropCheckContext.Provider>
+      {pinnedRow}
     </div>
   )
 }

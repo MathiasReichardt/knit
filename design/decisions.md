@@ -678,6 +678,15 @@ Latin-1 map.
   separate status/report view; "Ready / Now" screen (rank order ≠ execution order — a "next up" card misled);
   plan-execution view (duplicates the `under` filter).
 
+### A selected item the filter or lens hides is pinned below the tree / list, never inserted
+A row under "Not in current view" at the bottom of the pane, outside its scroll container, with the ancestors as a
+breadcrumb. It exists exactly while the item is selected and missing from the pane's rows; a filter change that matches
+it shows it in place and flashes it.
+- **Why:** a jump to a filtered-out item otherwise opens details with no anchor and no reason; derived from selection +
+  rows, so every exit (another selection, a matching filter, leaving the page) needs no state or timer of its own.
+- **Rejected:** a toast alone (gone before it helps, selection still unanchored); un-filtering the item into the tree
+  (the pane then lies about what the filter matches); a "clear filter" button on the row (the filter controls do that).
+
 ### Stay on mermaid 11; 12 is parked
 - **Why:** 12 hard-depends on `elkjs` (EPL-2.0, ~1.5 MB) for a layout Knit would switch off; 11 gets backported security fixes.
   The move to 12 is planned ([planned.md > Mermaid 12](planned.md#mermaid-12)); until then a low advisory fixed only

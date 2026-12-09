@@ -11,6 +11,8 @@ own — their changes stay under [Unreleased] until the stable release.
 
 - `knit web`: a "Top of the doc" button above the outline rail of an item, KB entry, design, milestone or project doc
   scrolls back to its first line, in the markdown editor too; Ctrl+Home (Cmd+Home or Cmd+↑ on a Mac) does the same.
+- `knit web`: jumping to an item the items filter or lens hides now pins it at the bottom of the tree / list under
+  "Not in current view", with its parents as clickable links; once the filter matches it, it shows in place.
 
 ### Changed
 
