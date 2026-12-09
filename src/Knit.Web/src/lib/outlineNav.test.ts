@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { headingAtLine, isEditorOutlineKey, isOutlineKey, outlinePinned, outlineStep, PIN_MIN_WIDTH } from './outlineNav'
+import { headingAtLine, isOutlineKey, isOutlineShortcut, isTopShortcut, outlinePinned, outlineStep, PIN_MIN_WIDTH } from './outlineNav'
 
 const ids = ['a', 'b', 'c']
 
@@ -52,19 +52,34 @@ describe('headingAtLine', () => {
   })
 })
 
-describe('isEditorOutlineKey', () => {
-  const key = (init: KeyboardEventInit & { altGr?: boolean }) => {
-    const e = new KeyboardEvent('keydown', init)
-    if (init.altGr) Object.defineProperty(e, 'getModifierState', { value: (k: string) => k === 'AltGraph' })
-    return e
-  }
-  it('takes Ctrl+Shift+O and Alt+O', () => {
-    expect(isEditorOutlineKey(key({ key: 'O', code: 'KeyO', ctrlKey: true, shiftKey: true }))).toBe(true)
-    expect(isEditorOutlineKey(key({ key: 'ø', code: 'KeyO', altKey: true }))).toBe(true)
+const key = (init: KeyboardEventInit & { altGr?: boolean }) => {
+  const e = new KeyboardEvent('keydown', init)
+  if (init.altGr) Object.defineProperty(e, 'getModifierState', { value: (k: string) => k === 'AltGraph' })
+  return e
+}
+
+describe('isOutlineShortcut', () => {
+  it('takes Ctrl+O and Cmd+O', () => {
+    expect(isOutlineShortcut(key({ key: 'o', ctrlKey: true }))).toBe(true)
+    expect(isOutlineShortcut(key({ key: 'o', metaKey: true }))).toBe(true)
   })
-  it('leaves plain o, Ctrl+O and AltGr+O alone', () => {
-    expect(isEditorOutlineKey(key({ key: 'o', code: 'KeyO' }))).toBe(false)
-    expect(isEditorOutlineKey(key({ key: 'o', code: 'KeyO', ctrlKey: true }))).toBe(false)
-    expect(isEditorOutlineKey(key({ key: 'ó', code: 'KeyO', ctrlKey: true, altKey: true, altGr: true }))).toBe(false)
+  it('leaves plain o, Ctrl+Shift+O, Alt+O and AltGr+O alone', () => {
+    expect(isOutlineShortcut(key({ key: 'o' }))).toBe(false)
+    expect(isOutlineShortcut(key({ key: 'O', ctrlKey: true, shiftKey: true }))).toBe(false)
+    expect(isOutlineShortcut(key({ key: 'ø', altKey: true }))).toBe(false)
+    expect(isOutlineShortcut(key({ key: 'ó', ctrlKey: true, altKey: true, altGr: true }))).toBe(false)
+  })
+})
+
+describe('isTopShortcut', () => {
+  it('takes Ctrl+Home, Cmd+Home and Cmd+↑', () => {
+    expect(isTopShortcut(key({ key: 'Home', ctrlKey: true }))).toBe(true)
+    expect(isTopShortcut(key({ key: 'Home', metaKey: true }))).toBe(true)
+    expect(isTopShortcut(key({ key: 'ArrowUp', metaKey: true }))).toBe(true)
+  })
+  it('leaves Home, Shift+Ctrl+Home and Ctrl+↑ alone', () => {
+    expect(isTopShortcut(key({ key: 'Home' }))).toBe(false)
+    expect(isTopShortcut(key({ key: 'Home', ctrlKey: true, shiftKey: true }))).toBe(false)
+    expect(isTopShortcut(key({ key: 'ArrowUp', ctrlKey: true }))).toBe(false)
   })
 })

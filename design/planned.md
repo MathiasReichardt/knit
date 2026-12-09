@@ -11,24 +11,6 @@ the update check adds the manifest they read to its release job.
 
 ---
 
-## Jump to top of a rendered doc
-
-A long rendered doc (item, KB, design, project doc) has an outline for jumping
-into it, but no quick way back to the top.
-
-- **A "top of file" button just below the outline control**, in every view that
-  shows the outline. Icon-only (lucide `ArrowUpToLine`), so it carries `title` +
-  `aria-label`.
-- **Scrolls the doc's own scroll container** to the top, not the window, and
-  clears the `#section` hash so a reload doesn't jump back down.
-- **Investigate first:** which component owns the outline in each view
-  (`DocOutline` / `OutlinePanel`) and its scroll container, so one button serves
-  all of them.
-- **Acceptance:** in each doc view, scrolled down, the button lands on the first
-  line; a vitest covers the click → scroll call.
-
----
-
 ## Jumped-to item outside the filter
 
 Jumping to an item (`g r`, a ref link) while the tree / list is filtered can

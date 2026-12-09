@@ -694,6 +694,22 @@ the full title as a native `title`, in front of any existing tooltip text.
 - **Rejected:** an SPA tooltip component (a second positioning layer for what the browser already does); a fixed
   `basis-56` floor for the title group (cut the title long before the actions wrapped).
 
+### Doc controls stack above the outline rail
+The edit pen and the "Top of the doc" button sit in the outline column's header, above the rail; the editor's outline
+has the top button too.
+- **Why:** the outline overlay opens downward from the rail and would cover anything below it while open.
+- **Rejected:** the top button below the rail (covered by the open overlay); a `z`-raised button over the overlay
+  (hides the rows' right edge).
+
+### One key per doc action, rendered view and editor alike: Ctrl+O outline, Ctrl+Home top
+Cmd on a Mac, plus Cmd+↑ for top (laptops lack Home). Live while a doc shows its outline, whatever has focus; the most
+recently mounted doc answers. Ctrl+O fires from a text field too; Ctrl+Home there is left to the field.
+- **Why:** one key to learn instead of a bare key for reading and a chord for editing; a chord never types, so it needs
+  no typing guard. Ctrl+Home is already the editor's doc-start key; Ctrl+O's "open file" is meaningless in the app.
+- **Rejected:** bare `o` / `t` (type in the editor, so a second key per action); Ctrl+T (Chrome's new tab, not
+  overridable); Ctrl+Shift+O / Ctrl+Shift+T (browser-reserved: bookmarks, reopen tab); Alt+O / Alt+T (Option types
+  on a Mac; Alt+T opens Firefox's Tools menu); `Home` (the open outline's first-section key).
+
 ## Build & packaging
 
 ### One binary: the SPA is embedded in the CLI, guarded by a publish-time size budget

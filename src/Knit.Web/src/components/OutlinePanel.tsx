@@ -1,8 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { Pin, PinOff } from 'lucide-react'
-import { isOutlineKey, outlinePinned, outlineStep } from '../lib/outlineNav'
-import { isTyping } from '../lib/arrowNav'
+import { isOutlineKey, isOutlineShortcut, outlinePinned, outlineStep } from '../lib/outlineNav'
 import { useOutlinePrefs } from '../stores/outlinePrefs'
 import { OutlineRows, type OutlineEntry } from './OutlineRows'
 import { useCopySectionLink } from '../hooks/useCopySectionLink'
@@ -23,18 +22,8 @@ export interface OutlineDriver {
   home?(): void
 }
 
-export interface OutlineShortcut {
-  /** `aria-keyshortcuts` value. */
-  aria: string
-  /** As shown in tooltips. */
-  label: string
-  matches(e: KeyboardEvent): boolean
-  /** Fires from inside a text field too (the editor's chord). */
-  whileTyping?: boolean
-}
-
-// Per shortcut, only the most recently mounted outline answers it, should two bodies share a screen.
-const mounted = new Map<string, symbol[]>()
+// Only the most recently mounted outline answers Ctrl+O, should two bodies share a screen.
+const mounted: symbol[] = []
 
 const OPEN_DELAY_MS = 40
 const CLOSE_DELAY_MS = 250
@@ -48,14 +37,12 @@ export function OutlinePanel({
   items,
   docRef,
   driver,
-  shortcut,
   header,
   reserve = 0,
 }: {
   items: OutlineEntry[]
   docRef: string
   driver: OutlineDriver
-  shortcut: OutlineShortcut
   /** Sits above the rail (the edit pen); the overlay never covers it. */
   header?: ReactNode
   /** Scroller height the panel leaves free (the header's). */
@@ -180,30 +167,25 @@ export function OutlinePanel({
   }
 
   const openRef = useRef(openFocused)
-  const shortcutRef = useRef(shortcut)
   useEffect(() => {
     openRef.current = openFocused
-    shortcutRef.current = shortcut
   })
-  const kind = shortcut.aria
   useEffect(() => {
     const me = Symbol('outline')
-    const stack = mounted.get(kind) ?? []
-    mounted.set(kind, stack)
-    stack.push(me)
+    mounted.push(me)
+    // Fires from a text field too: the chord types nothing.
     const onKey = (e: KeyboardEvent) => {
-      const sc = shortcutRef.current
-      if (stack[stack.length - 1] !== me || e.defaultPrevented || !sc.matches(e)) return
-      if ((!sc.whileTyping && isTyping(e.target)) || asideRef.current?.contains(e.target as Node)) return
+      if (mounted[mounted.length - 1] !== me || e.defaultPrevented || !isOutlineShortcut(e)) return
+      if (asideRef.current?.contains(e.target as Node)) return
       e.preventDefault()
       openRef.current(document.activeElement as HTMLElement | null)
     }
     window.addEventListener('keydown', onKey)
     return () => {
       window.removeEventListener('keydown', onKey)
-      stack.splice(stack.indexOf(me), 1)
+      mounted.splice(mounted.indexOf(me), 1)
     }
-  }, [kind])
+  }, [])
 
   const onPanelKeyDown = (e: React.KeyboardEvent) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return
@@ -264,10 +246,11 @@ export function OutlinePanel({
       ? 'Unpin outline'
       : 'Unpin outline (the pane is too narrow to keep it open)'
   const maxHeight = scrollerHeight ? Math.max(120, scrollerHeight - reserve) : undefined
-  const railTitle = `Outline (${shortcut.label})`
+  const railTitle = 'Outline (Ctrl+O)'
 
   return (
-    <aside ref={rootRef} className={'sticky top-2 z-20 self-start shrink-0 flex flex-col ' + (pinned ? 'w-56 ml-4' : 'w-6 ml-2')}>
+    // mr: an overlay scrollbar draws over the scroller's right edge.
+    <aside ref={rootRef} className={'sticky top-2 z-20 self-start shrink-0 flex flex-col mr-1.5 ' + (pinned ? 'w-56 ml-4' : 'w-6 ml-2')}>
       {header}
       <div
         ref={asideRef}
@@ -287,7 +270,7 @@ export function OutlinePanel({
             onClick={() => openFocused(null)}
             title={railTitle}
             aria-label={railTitle}
-            aria-keyshortcuts={shortcut.aria}
+            aria-keyshortcuts="Control+O Meta+O"
             aria-expanded={open}
             className="w-6 flex flex-col items-center gap-1 py-1 overflow-hidden rounded outline-none focus-visible:ring-1 focus-visible:ring-blue-500"
             style={{ maxHeight }}

@@ -13,16 +13,10 @@ import { useEditorPrefs } from '../stores/editorPrefs'
 import type { EditPlace } from '../lib/editPlace'
 import { useResolvedTheme } from '../stores/theme'
 import { extractOutline } from '../lib/outline'
-import { headingAtLine, isEditorOutlineKey } from '../lib/outlineNav'
-import { OutlinePanel, type OutlineDriver, type OutlineShortcut } from './OutlinePanel'
+import { headingAtLine } from '../lib/outlineNav'
+import { OutlinePanel, type OutlineDriver } from './OutlinePanel'
+import { TopButton } from './TopButton'
 import { FLASH_MS } from '../lib/headingFlash'
-
-const EDITOR_SHORTCUT: OutlineShortcut = {
-  aria: 'Control+Shift+O Alt+O',
-  label: 'Ctrl+Shift+O',
-  matches: isEditorOutlineKey,
-  whileTyping: true,
-}
 // The outline follows the text this long after the last keystroke.
 const OUTLINE_DEBOUNCE_MS = 200
 // A heading counts as the one being read once its line is this close to the top.
@@ -321,7 +315,17 @@ export function BodyEditor({ initialValue, initialPlace, onSave, onCancel, busy,
           className="flex-1 min-w-0 min-h-0 border border-zinc-200 dark:border-zinc-800 rounded bg-white dark:bg-zinc-950"
         />
         {outline && driver && outlineItems.length >= (outline.minHeadings ?? 1) && (
-          <OutlinePanel items={outlineItems} docRef={outline.docRef} driver={driver} shortcut={EDITOR_SHORTCUT} reserve={8} />
+          <OutlinePanel
+            items={outlineItems}
+            docRef={outline.docRef}
+            driver={driver}
+            header={
+              <div className="mb-2 flex justify-end">
+                <TopButton onTop={() => view && toDocStart(view)} />
+              </div>
+            }
+            reserve={40}
+          />
         )}
       </div>
     </div>
@@ -363,6 +367,11 @@ function editorDriver(view: EditorView): OutlineDriver {
     },
     home: () => view.focus(),
   }
+}
+
+function toDocStart(view: EditorView) {
+  view.dispatch({ selection: { anchor: 0 }, effects: EditorView.scrollIntoView(0, { y: 'start' }) })
+  view.focus()
 }
 
 function openAt(view: EditorView, place: EditPlace) {
