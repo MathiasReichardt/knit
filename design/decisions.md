@@ -822,6 +822,13 @@ High / critical advisories fail: NuGet via `WarningsAsErrors` under `CI=true`, n
   time in between.
 - **Rejected:** `npm audit` per PR.
 
+### Install docs split by reader: `INSTALL.md` changes the machine, `FIRST-STEPS.md` is first use
+`INSTALL.md`: binary, skills, update, uninstall. `FIRST-STEPS.md`: first repo, setups, the skills as the manual. Release
+notes link both at the tag.
+- **Why:** someone upgrading doesn't wade through onboarding, a new user not through platform caveats.
+- **Rejected:** a repo-page tab (GitHub shows only its fixed community-health files); a README section (the README
+  stays short).
+
 ## Testing
 
 ### SPA behaviour is tested in vitest + jsdom; no browser / e2e test runner

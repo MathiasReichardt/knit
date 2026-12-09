@@ -11,34 +11,6 @@ the update check adds the manifest they read to its release job.
 
 ---
 
-## Split INSTALL.md: install vs. first steps
-
-[INSTALL.md](../INSTALL.md) mixes install and update (binary on PATH, skills,
-update, uninstall) with first use (first repo, Knit setups, "the skills are the
-manual"). Someone upgrading wades through onboarding, a new user through
-platform caveats.
-
-- **INSTALL.md keeps install, update, uninstall** — what changes the machine.
-- **First steps move out:** first repo, setups (local / worktree / external),
-  pointer to the skills.
-- **Where — a repo tab was the first choice, and isn't possible:** the tabs on
-  GitHub's repo page (README, Code of conduct, Contributing, License, Security)
-  are a fixed set of community-health files; a custom markdown file gets no
-  tab. Confirm on the live repo page before starting.
-- **Fallback, decide at start:** own file (`FIRST-STEPS.md` at the root, next
-  to INSTALL.md) linked near the top of the README — recommended, keeps the
-  README short — or a README section.
-- **Links follow:** README (install pointer, "every install step in
-  INSTALL.md"), INSTALL.md ending with "next: first steps", the release notes
-  footer in [ci.yml](../.github/workflows/ci.yml) (`**Install:** … INSTALL.md`)
-  — still links the install doc and adds the first-steps doc, both pinned to
-  the tag. Check the `release` skill for any doc it names.
-- **Acceptance:** INSTALL.md has no first-use content; the first-steps doc
-  stands alone; every link to either resolves (README, release notes, the two
-  docs to each other); a release's notes link both at that tag.
-
----
-
 ## Quote refs: point an agent at selected text
 
 Select text in a rendered doc (item, KB, design, project doc), copy a ref to
