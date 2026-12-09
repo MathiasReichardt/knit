@@ -24,6 +24,8 @@ interface Props {
    * title inside an `<h1>`, whose accessible name must remain the title.
    */
   nameFromContent?: boolean
+  /** Wrap the value onto at most two lines instead of cutting it at one. */
+  wrap?: boolean
   /** Vocabulary to autocomplete against. Omit for a plain input. */
   suggestions?: readonly string[]
 }
@@ -56,6 +58,7 @@ export function InlineText({
   className = '',
   inputClassName = '',
   nameFromContent = false,
+  wrap = false,
   suggestions,
 }: Props) {
   const disabled = useItemReadOnly() || disabledProp
@@ -214,9 +217,10 @@ export function InlineText({
       }}
       disabled={disabled}
       nameFromContent={nameFromContent}
+      fullText={current}
       className={className}
     >
-      <span className="truncate">{current || emptyDisplay}</span>
+      <span className={wrap ? 'min-w-0 line-clamp-2 break-words' : 'truncate'}>{current || emptyDisplay}</span>
     </InlineValue>
   )
 }

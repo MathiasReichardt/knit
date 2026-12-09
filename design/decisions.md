@@ -687,6 +687,13 @@ Latin-1 map.
 `normal` priority shows no glyph; static fields (assignee, effort, dates) carry no icon; item types always show their type icon.
 - **Why:** a static glyph is decoration and competes with the glyphs that carry state.
 
+### A cut-off title gets the native `title` tooltip; a header wraps its actions before cutting the title
+Details headers clamp the title to two lines (actions drop to their own line first); tree rows stay one line. Both carry
+the full title as a native `title`, in front of any existing tooltip text.
+- **Why:** browsers draw the native tooltip wrapped and kept on screen, so it serves a narrow pane with no code of its own.
+- **Rejected:** an SPA tooltip component (a second positioning layer for what the browser already does); a fixed
+  `basis-56` floor for the title group (cut the title long before the actions wrapped).
+
 ## Build & packaging
 
 ### One binary: the SPA is embedded in the CLI, guarded by a publish-time size budget

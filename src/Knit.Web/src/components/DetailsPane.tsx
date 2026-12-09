@@ -159,11 +159,11 @@ function DetailsBody({ itemId, onSelectItem }: { itemId: string; onSelectItem: (
     <ItemReadOnlyContext.Provider value={readOnly}>
     <div ref={scrollRef} className="h-full overflow-y-auto">
       <div className="px-5 py-4 border-b border-zinc-200 dark:border-zinc-800 bg-zinc-100 dark:bg-zinc-900/70 space-y-3">
-        {/* flex-wrap: when the pane is narrow the action buttons drop below
-            the title instead of squeezing it into a sliver. basis-56
-            guarantees the title group a readable width before wrapping. */}
+        {/* flex-wrap + basis-auto: the actions drop below the title as soon
+            as both don't fit on one line, so the title is never cut to make
+            room for them. */}
         <div className="flex flex-wrap items-start gap-x-3 gap-y-2">
-          <div className="flex items-start gap-3 grow basis-56 min-w-0">
+          <div className="flex items-start gap-3 grow basis-auto min-w-0">
             <div className="flex items-center gap-1.5 pt-0.5">
               <TypeIcon
                 aria-label={item.type}

@@ -17,6 +17,11 @@ interface Props {
    * would have a screen reader announce "Edit title" when navigating headings.
    */
   nameFromContent?: boolean
+  /**
+   * The whole value, put above the edit hint in the tooltip (`nameFromContent`
+   * only), so a value cut off on screen can still be read in full.
+   */
+  fullText?: string
   children: React.ReactNode
   className?: string
 }
@@ -31,7 +36,7 @@ interface Props {
  * read-only row and an editable one stay visually distinct without clutter.
  */
 export const InlineValue = forwardRef<HTMLButtonElement, Props>(function InlineValue(
-  { label, verb = 'Change', onOpen, onKeyDown, open = false, disabled = false, haspopup = 'listbox', nameFromContent = false, children, className = '' },
+  { label, verb = 'Change', onOpen, onKeyDown, open = false, disabled = false, haspopup = 'listbox', nameFromContent = false, fullText, children, className = '' },
   ref,
 ) {
   return (
@@ -42,7 +47,7 @@ export const InlineValue = forwardRef<HTMLButtonElement, Props>(function InlineV
       onClick={onOpen}
       onKeyDown={onKeyDown}
       aria-label={nameFromContent ? undefined : `${verb} ${label}`}
-      title={nameFromContent ? `${verb} ${label}` : undefined}
+      title={nameFromContent ? [fullText, `${verb} ${label}`].filter(Boolean).join('\n') : undefined}
       aria-haspopup={haspopup}
       aria-expanded={open}
       className={

@@ -872,7 +872,7 @@ function Row({
             </>
           )
         })()}
-        <span className="truncate flex-1">{item.title}</span>
+        <span className="truncate flex-1" title={item.title}>{item.title}</span>
         <BlockMarkIcon item={item} />
         <span className="inline-flex items-center gap-1 shrink-0 empty:hidden">
           {showTags && <TagBadges tags={item.tags} />}

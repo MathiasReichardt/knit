@@ -133,12 +133,12 @@ function DesignDetailsBody({
         />
       )}
       <div className="px-4 py-3 border-b border-zinc-200 dark:border-zinc-800">
-        <div className="flex items-start gap-2">
-          <div className="flex-1 min-w-0">
-            <h1 id={TITLE_REGION_ID} className="text-lg font-semibold text-zinc-900 dark:text-zinc-100 truncate">
-              {entry.title}
+        <div className="flex flex-wrap items-start gap-2">
+          <div className="grow basis-auto min-w-0">
+            <h1 id={TITLE_REGION_ID} className="flex items-start gap-2 text-lg font-semibold text-zinc-900 dark:text-zinc-100">
+              <span className="min-w-0 line-clamp-2 break-words" title={entry.title}>{entry.title}</span>
               {entry.completed && (
-                <span className="ml-2 align-middle text-xs font-medium px-1.5 py-0.5 rounded bg-zinc-200 dark:bg-zinc-700 text-zinc-600 dark:text-zinc-300">
+                <span className="shrink-0 mt-1 text-xs font-medium px-1.5 py-0.5 rounded bg-zinc-200 dark:bg-zinc-700 text-zinc-600 dark:text-zinc-300">
                   completed
                 </span>
               )}
