@@ -10,9 +10,7 @@ doesn't. What matters for driving it:
 
 - **Two severities.** *Hard errors* (exit 4) cover structural /
   invisible-file problems: files that won't load or resolve
-  (`invalid_items`, `stray_files` — nothing under `.knit/` may silently
-  vanish: a file no body links, an SVG no doc in its own folder embeds, a file
-  beside items without its item's id prefix or whose item is gone), broken / malformed link targets, title-vs-H1 drift,
+  (`invalid_items`, `stray_files`), broken / malformed link targets, title-vs-H1 drift,
   hierarchy violations, dangling ADR origins, stale identity fields
   (`identity_drift` — a KB `id:` or design `slug:` that disagrees with its
   own filename, so the declared value resolves nowhere). *Warnings* (exit 0) cover
@@ -24,16 +22,17 @@ doesn't. What matters for driving it:
   open item still blocked by a closed one (`stale_blockers`; `sole` ⇔ the row
   is its only impediment — `unblock` it, else `unlink` the blocker, or point
   the row at a new blocker if the block stands), and
-  `svg_files`: an SVG under `.knit/` that isn't well-formed, lacks a `viewBox`,
-  holds what `knit web` strips (`<script>`, `<style>`, `<foreignObject>`, `on*`,
-  an external `href`), repeats an id, has an edge end naming no id, or a node
-  or group without a `<title>`.
+  `svg_files` (an SVG under `.knit/` with a defect the finding names).
 - **Prose refs** are scanned in item, KB, design and project-doc bodies,
   outside code and `## Links` rows, plus the `click` / `link` lines of mermaid
   fences. A code-span with a `<placeholder>` or
   `*` is never a ref, so it is not checked. An `item:` ref must carry the full id:
   a prefix is flagged even while unique (`short_id`); an `ambiguous_id`
   finding lists the ids it matches.
+- **Letter case must match the files, on every OS.** A ref that names a doc
+  only by case folding is `case_mismatch` (the finding gives the right
+  spelling); a link, image or source `path:` that does is missing — Windows and
+  macOS open it, Linux and the forge don't.
 - **Section refs** (`<ref>#<anchor>`): `missing_section` when no heading has
   the anchor; `suffixed_anchor` when it targets a repeated heading's `-2` /
   `-3` anchor, which shifts when a same-named heading is added above — make
@@ -53,8 +52,10 @@ doesn't. What matters for driving it:
   to see the current shape. Exit is 4 when any hard-error array is
   non-empty, or (with `--strict`) any array is.
 - **`relink`** auto-repairs broken link targets with an unambiguous match
-  and expands a `short_id` ref to the full id in place; everything else is
-  fix-by-hand (the finding's `hint:` says how).
+  (a target off only in letter case takes the files' spelling), expands a
+  `short_id` ref to the full id and respells a `case_mismatch` ref in place;
+  everything else is fix-by-hand (the finding's `hint:` says how). A `\` in a link target
+  counts as broken on every OS, Windows included; `relink` writes `/`.
 - **`relink --ids`** is the separate repair for `identity_drift`: it sets
   each drifted `id:` / `slug:` from the filename, which is authoritative.
   Opt-in on purpose — a plain `relink` never touches an identity field.

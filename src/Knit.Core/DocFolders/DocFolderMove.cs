@@ -1,3 +1,6 @@
+using Knit.Core.IO;
+using Knit.Core.Result;
+
 namespace Knit.Core.DocFolders;
 
 /// <summary>One sub-doc that travelled with a folder-form move.
@@ -42,22 +45,48 @@ public static class DocFolderMove
             var oldFolder = Path.GetDirectoryName(oldPath)!;
             var newFolder = Path.GetDirectoryName(newPath)!;
             // Capture sub-docs before the move — afterwards the old folder is gone.
+            SymlinkRefusedException.ThrowIfAny(oldFolder, newFolder);
             var subs = CollectSubDocs(oldFolder, newFolder, indexFileName);
             Directory.CreateDirectory(Path.GetDirectoryName(newFolder)!);
-            Directory.Move(oldFolder, newFolder);
+            NoOverwrite.MoveDirectory(oldFolder, newFolder);
             return new DocFolderMoveResult(oldPath, newPath, true, subs, []);
         }
 
+        SymlinkRefusedException.ThrowIfAny(oldPath, newPath);
         Directory.CreateDirectory(Path.GetDirectoryName(newPath)!);
-        File.Move(oldPath, newPath);
+        NoOverwrite.MoveFile(oldPath, newPath);
         return new DocFolderMoveResult(oldPath, newPath, false, [], DocAssets.Carry(oldPath, newPath));
+    }
+
+    /// <summary>
+    /// The refusal for a <see cref="Move"/> that only changes letter case, or
+    /// null. Git on Windows and macOS doesn't see such a rename made on disk,
+    /// so the refs rewritten to the new spelling would break on Linux.
+    /// </summary>
+    public static KnitError? CaseOnly(string root, string oldPath, string newPath)
+    {
+        if (DocFolder.IsFolderForm(oldPath))
+            (oldPath, newPath) = (Path.GetDirectoryName(oldPath)!, Path.GetDirectoryName(newPath)!);
+        if (!string.Equals(oldPath, newPath, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(oldPath, newPath, StringComparison.Ordinal))
+            return null;
+        var (from, to) = (Arg(oldPath), Arg(newPath));
+        return KnitError.Conflict(
+            $"{to} differs from {from} only in letter case, which git on Windows and macOS doesn't pick up from a rename " +
+            $"on disk — run `git mv {from} {to}` from {root}, then `knit relink`");
+
+        string Arg(string path)
+        {
+            var rel = Path.GetRelativePath(root, path).Replace('\\', '/');
+            return rel.Contains(' ') ? $"\"{rel}\"" : rel;
+        }
     }
 
     private static List<DocSubMove> CollectSubDocs(string oldFolder, string newFolder, string indexFileName)
     {
         var list = new List<DocSubMove>();
         var rootReadme = Path.GetFullPath(Path.Combine(oldFolder, DocFolder.ReadmeFileName));
-        foreach (var file in Directory.EnumerateFiles(oldFolder, "*.md", SearchOption.AllDirectories))
+        foreach (var file in KnitDirectory.EnumerateFiles(oldFolder, "*.md", recursive: true))
         {
             var name = Path.GetFileName(file);
             if (string.Equals(name, indexFileName, StringComparison.OrdinalIgnoreCase))

@@ -100,6 +100,18 @@ public class GitHeadTests : IDisposable
     }
 
     [Fact]
+    public void A_knit_root_reached_through_a_symlink_still_finds_its_checkout()
+    {
+        var repo = Checkout("app", "ref: refs/heads/main");
+        Dir("app", "tracker");
+        var link = Path.Combine(_base, "src");
+        try { Directory.CreateSymbolicLink(link, repo); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return; }
+
+        Assert.Equal(repo, GitHead.CheckoutFor(Path.Combine(link, "tracker"), repo));
+    }
+
+    [Fact]
     public void A_knit_root_outside_the_git_root_has_no_checkout()
     {
         var repo = Checkout("app", "ref: refs/heads/main");

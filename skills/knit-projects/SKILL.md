@@ -92,15 +92,9 @@ readme's `## Goal` at create time, which is the one section worth stating before
 any work exists. The `project` item and the items under it follow
 [`knit`](../knit/SKILL.md) skill > Conventions > Writing items.
 
-**Removing a project** deletes the item + doc folder but **re-roots** its direct
-children (clears their `parent` so they surface at root) rather than cascading
-the subtree — a root-level item is a valid, first-class state, re-homed later by
-setting a new parent. Back-references pointing at the project are left dangling
-by default (run `knit verify`), or scrubbed on request. See
-[`knit-cli`](../knit-cli/SKILL.md) skill > Projects & doc folders (`knit project
-delete`).
-
-Raw flags: [`knit-cli`](../knit-cli/SKILL.md) > Projects & doc folders.
+**Removing a project** (`knit project delete`) is not a cascade: its direct
+children move to the root. Detail and raw flags:
+[`knit-cli`](../knit-cli/SKILL.md) skill > Projects & doc folders.
 
 ## The roadmap
 
@@ -130,12 +124,6 @@ Add a roadmap *after* creating a project with `knit project roadmap <slug>` — 
 standalone scaffold that never touches the readme. `project new --roadmap` is for
 scaffolding it up front.
 
-**A roadmap is required before you can create milestones.** `knit project
-milestone new` refuses until the project has a `roadmap.md` — the roadmap is the
-milestone spine, so milestones can't exist without it. Scaffold it
-up front with `project new --roadmap`, or add it first with `knit project roadmap
-<slug>`.
-
 ## The milestone lifecycle
 
 Milestones move through three states (frontmatter `state:`):
@@ -161,32 +149,22 @@ knit project milestone set beta --state reached    # planned → reached when de
   its own link, else the nearest ancestor's (read-time, nothing written). A
   descendant's own link overrides and re-roots its subtree. Never link every
   task by hand — link the epic or feature that aims at the milestone.
-- **`show` is the backlinks surface** — every item carrying a `Milestone` row
-  targeting the sub-doc (own links only, not the inheriting descendants).
 - **Advance `state:` with `milestone set`** — `--state reached` when the
-  boundary is delivered, `--state dropped` when de-scoped; `--target` / `--title`
-  edit the rest in place. Fix a slug with `milestone rename` (re-points the
-  back-links); retire one with `milestone delete` (leaves them dangling by
-  default). The item states are what the milestone *aims at*; the milestone's own
-  `state:` is a separate planning signal you set by hand.
+  boundary is delivered, `--state dropped` when de-scoped. The item states are
+  what the milestone *aims at*; the milestone's own `state:` is a separate
+  planning signal you set by hand.
 - **Reorganizing? `milestone move` — never delete + re-link.**
   `knit project milestone move beta --to relaunch-2` moves the sub-doc to
-  another project and re-points every item back-link; add
-  `--rename <new-slug>` when the slug is already taken there (a collision
-  without it is an error). Items are **re-pointed, not reassigned**: they stay
-  in their own project, so some may end up serving another project's
-  milestone. That is allowed — the command reports how many, and
-  `knit verify` lists them as informational, not as a defect.
+  another project and re-points every item back-link. Items are **re-pointed,
+  not reassigned**: they stay in their own project, so some may end up serving
+  another project's milestone. That is allowed.
 - Filter any item view by milestone: `knit list --milestone relaunch/beta`
   (also on `tree`, `timeline`, `status`) — matches inherited links too, so the
   whole subtree shows; narrow with `--type` / `--exclude-type` or use `tree`.
-- **`state:` drives how the timeline reads the milestone** — a dated `planned`
-  one whose target has passed is flagged `⚠ target passed` and pulls the agenda
-  window back to it; `reached` reads as history; `dropped` is hidden unless
-  `--include-done`. Advancing `state:` is what keeps the agenda honest.
-- **Milestones have a manual order** — a `rank:` frontmatter field, assigned on
-  create (newest appended last). `knit project milestone list` shows milestones
-  in that order. There is no CLI reorder command — the rank is server-managed.
+- **`state:` drives how the timeline reads the milestone** — advancing it is
+  what keeps the agenda honest.
+- **Milestone order is creation order** (`rank:`, newest last); there is no
+  reorder command.
 
 Raw flags: [`knit-cli`](../knit-cli/SKILL.md) skill > Projects & doc folders.
 

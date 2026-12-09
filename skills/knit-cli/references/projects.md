@@ -50,8 +50,7 @@ knit project delete relaunch -y --scrub-links  # also strip back-refs pointing h
   (a parentless item is a valid, first-class state). Deeper descendants
   keep their parent. Re-home a re-rooted item later by setting a parent.
 - Back-references pointing here (`Milestone` rows to its sub-docs,
-  relation links to the item) are **left dangling by default** — matching
-  `knit delete` and the "nothing vanishes" verify/doctor invariant; run
+  relation links to the item) are **left dangling by default**; run
   `knit verify` to find them. `--scrub-links` opts in to removing them.
 - Keys on the folder `<slug>` (the item's `project:` field). A
   folder-less `project` item is removed with plain `knit delete` instead.
@@ -110,10 +109,7 @@ knit add todo "Register the trademark" --parent <project-id>
   under it. A hand-edit that breaks this (a todo at root, or under a
   task) surfaces as a `knit verify` hierarchy violation.
 - Todos are ordinary items otherwise: states, `blocked`, `due`,
-  assignee, links all work. Dev-facing views (`knit tree` without a
-  project scope) hide them by default; scope to a project to surface
-  them. Full planning workflow:
-  `knit-projects`.
+  assignee, links all work. Full planning workflow: `knit-projects`.
 
 ## Linking to milestones
 

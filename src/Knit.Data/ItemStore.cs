@@ -1,5 +1,4 @@
 using System.Security.Cryptography;
-using System.Text;
 using Knit.Core.Discovery;
 using Knit.Core.Domain;
 using Knit.Core.Frontmatter;
@@ -127,13 +126,25 @@ public sealed class ItemStore
         if (file is null) return null;
         if (_cache is not null && Snapshot().ByPath(file) is { } cached) return cached.Item;
         try { return Load(file); }
-        catch { return null; }
+        // Deleted between the lookup and the read.
+        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException) { return null; }
+        catch (Exception ex) when (ex is not IOException) { throw new ItemUnreadableException(file, ex); }
+    }
+
+    /// <summary>
+    /// <see cref="Read"/>, with an unreadable item as null: for labels and
+    /// search hits, where one broken file must not fail the whole command.
+    /// </summary>
+    public Item? TryRead(string idOrPrefix)
+    {
+        try { return Read(idOrPrefix); }
+        catch (ItemUnreadableException) { return null; }
     }
 
     private Item Load(string file)
     {
         var bytes = AtomicFile.ReadAllBytes(file);
-        var item = Parse(bytes);
+        var item = _itemFile.Read(AtomicFile.Decode(bytes, file));
         _read.TryAdd(item.Id, (SHA256.HashData(bytes), item));
         return item;
     }
@@ -149,15 +160,20 @@ public sealed class ItemStore
     /// </remarks>
     /// <exception cref="WriteRefusedException">
     /// Another writer changed the item's body since this store read it, or
-    /// changed the item again while this write was re-applied.
+    /// changed the item again while this write was re-applied; or the file has
+    /// a known key whose value doesn't parse (<see cref="Item.FieldProblems"/>).
     /// </exception>
     public string Write(Item item)
     {
         var existing = FindItemFile(item.Id);
+        if (item.FieldProblems.Count > 0)
+            throw new WriteRefusedException(
+                $"{existing ?? item.Id}: {string.Join("; ", item.FieldProblems)} — nothing written, " +
+                "as writing would replace the value; fix the frontmatter first");
         if (existing is not null) item = Reconcile(existing, item);
         var filePath = existing ?? ItemLayout.FlatFilePath(_itemsDir, item.Id, Slug.From(item.Title));
         Directory.CreateDirectory(_itemsDir);
-        var content = Encoding.UTF8.GetBytes(_itemFile.Write(item));
+        var content = AtomicFile.EncodeLike(filePath, _itemFile.Write(item));
         AtomicFile.WriteAllBytes(filePath, content);
         // Parsed back, so a later merge compares like with like.
         _read[item.Id] = (SHA256.HashData(content), Parse(content));
@@ -210,6 +226,7 @@ public sealed class ItemStore
     {
         var file = FindItemFile(idOrPrefix);
         if (file is null) return false;
+        SymlinkRefusedException.ThrowIfAny(file);
         File.Delete(file);
         _pinned = null;
         _scanned = null;

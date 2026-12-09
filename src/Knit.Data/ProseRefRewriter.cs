@@ -84,8 +84,8 @@ public sealed class ProseRefRewriter : ProseRewriter
         foreach (var (oldPath, newPath) in moves)
         {
             string? moved = null;
-            if (string.Equals(abs, oldPath, StringComparison.OrdinalIgnoreCase)) moved = newPath;
-            else if (abs.StartsWith(oldPath + "/", StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(abs, oldPath, StringComparison.Ordinal)) moved = newPath;
+            else if (abs.StartsWith(oldPath + "/", StringComparison.Ordinal))
                 moved = Path.Combine(newPath, abs[(oldPath.Length + 1)..]);
             if (moved is not null)
                 return d with { KnitPath = Path.GetRelativePath(_root, moved).Replace('\\', '/') };
@@ -98,8 +98,8 @@ public sealed class ProseRefRewriter : ProseRewriter
         foreach (var (oldPath, newPath) in moves)
         {
             var newNorm = newPath.Replace('\\', '/').TrimEnd('/');
-            if (string.Equals(file, newNorm, StringComparison.OrdinalIgnoreCase)) return oldPath;
-            if (file.StartsWith(newNorm + "/", StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(file, newNorm, StringComparison.Ordinal)) return oldPath;
+            if (file.StartsWith(newNorm + "/", StringComparison.Ordinal))
                 return oldPath + file[newNorm.Length..];
         }
         return null;
@@ -126,8 +126,8 @@ public sealed class ProseRefRewriter : ProseRewriter
             string? moved = null;
             foreach (var (oldPath, newPath) in moves)
             {
-                if (string.Equals(abs, oldPath, StringComparison.OrdinalIgnoreCase)) moved = newPath;
-                else if (abs.StartsWith(oldPath + "/", StringComparison.OrdinalIgnoreCase))
+                if (string.Equals(abs, oldPath, StringComparison.Ordinal)) moved = newPath;
+                else if (abs.StartsWith(oldPath + "/", StringComparison.Ordinal))
                     moved = Path.Combine(newPath, abs[(oldPath.Length + 1)..]);
                 if (moved is not null) break;
             }

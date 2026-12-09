@@ -4,6 +4,7 @@ import { Pencil, Trash2 } from 'lucide-react'
 import { ApiError, api, qk } from '../api/client'
 import type { Comment, Item } from '../api/types'
 import { useToasts } from '../stores/toasts'
+import { useItemReadOnly } from '../lib/itemReadOnly'
 
 interface Props {
   item: Item
@@ -28,6 +29,7 @@ function CommentRow({ item, comment }: { item: Item; comment: Comment }) {
   const [mode, setMode] = useState<'view' | 'edit' | 'confirm-delete'>('view')
   const [draft, setDraft] = useState(comment.body)
   const [busy, setBusy] = useState(false)
+  const readOnly = useItemReadOnly()
 
   const onSave = async () => {
     const body = draft.trim()
@@ -78,7 +80,7 @@ function CommentRow({ item, comment }: { item: Item; comment: Comment }) {
           <time dateTime={comment.created} title={new Date(comment.created).toISOString()}>
             {formatDate(comment.created)}
           </time>
-          {mode === 'view' && (
+          {mode === 'view' && !readOnly && (
             <span className="opacity-0 group-hover:opacity-100 focus-within:opacity-100 inline-flex items-center gap-0.5">
               <button
                 type="button"

@@ -12,6 +12,7 @@ using Knit.WebApi.Services;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Net.Http.Headers;
 
@@ -207,6 +208,7 @@ public static class ItemsEndpoints
             return Results.Json(dto, ApiJsonContext.Default.IdentityDto);
         });
 
+        var watcher = options.EnableWatch ? app.ServiceProvider.GetService<FileWatcher>() : null;
         app.MapGet("/api/health", () =>
         {
             var repo = new RepoServices(options);
@@ -232,7 +234,8 @@ public static class ItemsEndpoints
                 Version: VersionInfo.Get(typeof(WebApiBuilder).Assembly),
                 DueSoonDays: cfg.DueSoonDays,
                 OverdueCount: overdue,
-                DueSoonCount: dueSoon);
+                DueSoonCount: dueSoon,
+                LiveUpdates: watcher?.Status ?? new LiveUpdatesDto("off", null));
             return Results.Json(dto, ApiJsonContext.Default.HealthDto);
         });
     }

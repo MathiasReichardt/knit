@@ -68,7 +68,7 @@ public sealed class ItemFile
             extra[k] = v;
         }
 
-        var comments = ParseComments(commentsRaw);
+        var (comments, commentProblems) = ParseComments(commentsRaw);
 
         return new Item
         {
@@ -96,7 +96,33 @@ public sealed class ItemFile
             Slate = AsString(fields, "slate"),
             BlockedReason = AsBlocked(fields, "blocked"),
             ExtraFrontmatter = extra,
+            FieldProblems = [.. FieldProblems(fields), .. commentProblems],
         };
+    }
+
+    /// <summary>
+    /// Known keys whose value is present but doesn't parse. The item still
+    /// reads (with the default in that field), but writing it back would
+    /// replace the value with that default — so the store refuses the write
+    /// and verify names the line.
+    /// </summary>
+    public static IReadOnlyList<string> FieldProblems(IReadOnlyDictionary<string, object?> fields)
+    {
+        var problems = new List<string>();
+        Check("type", raw => EnumStrings.TryParseItemType(raw, out _), "project, epic, feature, bug, task or todo");
+        Check("due", raw => DueDates.TryParse(raw, out _), "a date as YYYY-MM-DD");
+        Check("priority", raw => Priorities.TryParse(raw, out _), "someday, normal, important or critical");
+        Check("health", raw => Healths.TryParse(raw, out _), "on-track, at-risk or off-track");
+        Check("created", raw => TryParseDate(raw, out _), "a date-time as YYYY-MM-DDTHH:MM:SSZ");
+        return problems;
+
+        void Check(string key, Func<string, bool> parses, string expected)
+        {
+            if (!fields.TryGetValue(key, out var v) || v is null) return;
+            if (v is string s && (s.Trim().Length == 0 || parses(s))) return;
+            var shown = v is string str ? $"'{str}'" : "a list or map";
+            problems.Add($"{key}: {shown} is not {expected}");
+        }
     }
 
     private static IReadOnlyList<string> AsStringList(IReadOnlyDictionary<string, object?> fields, string key)
@@ -305,12 +331,20 @@ public sealed class ItemFile
         return -1;
     }
 
-    private static IReadOnlyList<Comment> ParseComments(string section)
+    /// <summary>
+    /// The <c>## Comments</c> counterpart to <see cref="FieldProblems"/>: a
+    /// comment header whose date doesn't parse, or text no comment holds.
+    /// </summary>
+    public static IReadOnlyList<string> CommentProblems(string content) =>
+        ParseComments(SplitSections(content).comments).Problems;
+
+    private static (IReadOnlyList<Comment> Comments, IReadOnlyList<string> Problems) ParseComments(string section)
     {
-        if (string.IsNullOrWhiteSpace(section)) return [];
+        if (string.IsNullOrWhiteSpace(section)) return ([], []);
         var lines = section.Replace("\r\n", "\n").Split('\n');
 
         var result = new List<Comment>();
+        var problems = new List<string>();
         Comment? current = null;
         var bodyLines = new List<string>();
         var sawHeader = false;
@@ -333,26 +367,30 @@ public sealed class ItemFile
                 continue;
             }
 
-            if (line.StartsWith("#### ", StringComparison.Ordinal))
+            if (line.StartsWith("#### ", StringComparison.Ordinal) && TryParseCommentHeader(line, out var c, out var dateOk))
             {
                 Flush();
-                if (TryParseCommentHeader(line, out var c))
-                {
-                    current = c;
-                }
+                current = c;
+                if (!dateOk) problems.Add($"comment `{c.Id}`: '{line[5..].Trim()}' has no date as YYYY-MM-DD HH:mm UTC");
             }
+            // Any other line, an h4 in a comment included, is the current comment's text.
             else if (current is not null)
             {
                 bodyLines.Add(line);
             }
+            else if (line.Trim().Length > 0)
+            {
+                problems.Add($"comments: '{line.Trim()}' comes before the first comment header, so no comment holds it");
+            }
         }
         Flush();
-        return result;
+        return (result, problems);
     }
 
-    private static bool TryParseCommentHeader(string header, out Comment comment)
+    private static bool TryParseCommentHeader(string header, out Comment comment, out bool dateOk)
     {
         comment = new Comment("", "", DateTimeOffset.UnixEpoch, "");
+        dateOk = false;
         if (!header.StartsWith("#### ", StringComparison.Ordinal)) return false;
         var rest = header[5..];
 
@@ -372,6 +410,7 @@ public sealed class ItemFile
             out var parsed))
         {
             created = parsed;
+            dateOk = true;
         }
 
         comment = new Comment(id, author, created, "");
@@ -384,12 +423,10 @@ public sealed class ItemFile
     private static DateTimeOffset AsDate(IReadOnlyDictionary<string, object?> dict, string key)
     {
         var s = AsString(dict, key);
-        if (string.IsNullOrEmpty(s)) return DateTimeOffset.UtcNow;
-        if (DateTimeOffset.TryParse(s, CultureInfo.InvariantCulture,
-            DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var parsed))
-        {
-            return parsed;
-        }
-        return DateTimeOffset.UtcNow;
+        return TryParseDate(s, out var parsed) ? parsed : DateTimeOffset.UtcNow;
     }
+
+    private static bool TryParseDate(string? s, out DateTimeOffset parsed) =>
+        DateTimeOffset.TryParse(s, CultureInfo.InvariantCulture,
+            DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out parsed);
 }

@@ -161,10 +161,14 @@ export function renderMarkdown(
   }
   // data-* survives DOMPurify by default, but pin the attributes we depend
   // on explicitly so the kbRef anchors, task checkboxes, heading anchors and
-  // source lines can't be stripped by a future config change.
+  // source lines can't be stripped by a future config change. Styles and
+  // forms are out: repo content could restyle the UI or lay a fake label or
+  // a phishing form over it. Task checkboxes keep `input`, section links `button`.
   keepHeadingIds()
   const clean = DOMPurify.sanitize(html, {
     ADD_ATTR: ['data-ref', 'data-task-checkbox', 'id', 'data-line', 'data-item-lines', SECTION_LINK_ATTR],
+    FORBID_TAGS: ['style', 'form', 'textarea', 'select'],
+    FORBID_ATTR: ['style', 'formaction'],
   })
   return firstLine === undefined ? clean : spreadLines(clean)
 }

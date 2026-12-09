@@ -1,5 +1,11 @@
 # KB
 
+## `kb add` never overwrites
+
+Every bucket refuses a slug that already has a file — an idea with the same
+text, a log with the same title on the same date. Pass `--slug` (idea) or
+another title; to change the existing entry, use `kb set` / `kb edit`.
+
 ## KB sub-docs use a nested slug
 
 For `feature:`, `doc:` and `source:` entries that have been split into
@@ -25,10 +31,11 @@ Besides `KB ref` rows in items, `kb rename` rewrites:
   that is exactly the old ref, or the old ref + `/<sub>`, and markdown links
   into the moved file or folder. A similar ref (`doc:old-namesake`) is left alone.
 
-`--json` adds `kb_entries_affected` (refs of KB entries whose frontmatter
-changed) and `files_relinked` (paths of files whose prose changed)
-alongside `items_rewritten`. A ref spelled any other way — a short ADR
+A ref spelled any other way — a short ADR
 number, a path in plain text — is not found; `knit verify` flags what is left.
+
+A rename that only changes letter case is refused (so is `project doc rename`'s):
+run the `git mv` the error names, then `knit relink`.
 
 ## Deleting a KB entry — `knit kb delete`
 
@@ -47,12 +54,7 @@ knit kb delete <bucket>:<slug> --force --delete-folder  # folder-form with sub-d
   `--force` skips the confirmation but does **not** bypass this guard.
 - Like `pick`, a delete refuses when stderr isn't a TTY (or `--json`)
   unless `--force` is passed — so it never blocks waiting on a prompt.
-- `--json` returns the deleted paths plus the affected-item and
-  affected-KB-entry counts (detailed below).
 - Delete also clears **KB-to-KB frontmatter refs** — `supersedes` /
   `superseded_by` and `feature` (bare slug) — in every other KB entry
-  that pointed at the deleted one; `kb_entries_affected` lists their
-  refs. Folder-form deletes also clear refs to the entry's sub-docs.
+  that pointed at the deleted one. Folder-form deletes also clear refs to the entry's sub-docs.
   The confirmation prompt and the dry-run preview both report the count.
-- Deletes are containment-guarded: a ref that resolves outside
-  `.knit/kb/` is rejected without touching the filesystem.

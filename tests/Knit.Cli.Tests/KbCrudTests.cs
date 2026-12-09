@@ -37,6 +37,37 @@ public class KbCrudTests
     }
 
     [Fact]
+    public void A_case_only_rename_points_to_git_mv()
+    {
+        using var root = new TempKnitRoot();
+        Init(root);
+        Assert.Equal(0, root.Run("kb", "add", "doc", "api").ExitCode);
+        var docs = Path.Combine(root.Path, ".knit", "kb", "docs");
+        File.Move(Path.Combine(docs, "api.md"), Path.Combine(docs, "Api.md"));
+
+        var r = root.Run("kb", "rename", "doc:Api", "api");
+
+        Assert.NotEqual(0, r.ExitCode);
+        Assert.Contains("git mv .knit/kb/docs/Api.md .knit/kb/docs/api.md", r.Stderr);
+    }
+
+    [Fact]
+    public void Adding_an_entry_whose_name_is_taken_is_refused_and_keeps_the_first()
+    {
+        using var root = new TempKnitRoot();
+        Init(root);
+        Assert.Equal(0, root.Run("kb", "add", "idea", "batch imports", "--feature", "shop").ExitCode);
+        var file = Path.Combine(root.Path, ".knit", "kb", "ideas", "batch-imports.md");
+        var before = File.ReadAllText(file);
+
+        var again = root.Run("kb", "add", "idea", "batch imports");
+
+        Assert.NotEqual(0, again.ExitCode);
+        Assert.Contains("already exists", again.Stderr);
+        Assert.Equal(before, File.ReadAllText(file));
+    }
+
+    [Fact]
     public void Add_adr_increments_numbering()
     {
         using var root = new TempKnitRoot();
@@ -54,6 +85,34 @@ public class KbCrudTests
         Assert.Equal(2, files.Count);
         Assert.StartsWith("0001", files[0]!);
         Assert.StartsWith("0002", files[1]!);
+    }
+
+    [Fact]
+    public void An_adr_number_two_merged_branches_took_is_refused_and_verify_names_both()
+    {
+        using var root = new TempKnitRoot();
+        Init(root);
+        Assert.Equal(0, root.Run("kb", "add", "adr", "Use UTC").ExitCode);
+        var adrs = Path.Combine(root.Path, ".knit", "kb", "adrs");
+        File.Copy(Path.Combine(adrs, "0001-use-utc.md"), Path.Combine(adrs, "0001-drop-redis.md"));
+        Assert.Equal(0, root.Run("kb", "add", "doc", "notes").ExitCode);
+        var notes = Path.Combine(root.Path, ".knit", "kb", "docs", "notes.md");
+        File.AppendAllText(notes, "\nSee `adr:0001`.\n");
+
+        var show = root.Run("kb", "show", "adr:0001");
+        Assert.Equal(3, show.ExitCode);
+        Assert.Contains("adr:0001-drop-redis, adr:0001-use-utc", show.Stderr);
+
+        var delete = root.Run("kb", "delete", "adr:0001", "--force");
+        Assert.NotEqual(0, delete.ExitCode);
+        Assert.True(File.Exists(Path.Combine(adrs, "0001-drop-redis.md")));
+        Assert.True(File.Exists(Path.Combine(adrs, "0001-use-utc.md")));
+
+        Assert.Equal(0, root.Run("kb", "show", "adr:0001-use-utc").ExitCode);
+
+        var verify = root.Run("verify", "--json");
+        Assert.NotEqual(70, verify.ExitCode);
+        Assert.Contains("\"ambiguous_id\"", verify.Stdout);
     }
 
     [Fact]

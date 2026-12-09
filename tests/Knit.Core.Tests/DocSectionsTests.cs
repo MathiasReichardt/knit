@@ -75,4 +75,13 @@ public class DocSectionsTests
     [InlineData(".knit/config.json")]
     [InlineData("nope:x#y")]
     public void Rejects_malformed(string text) => Assert.False(DocRef.TryParse(text, out _));
+
+    // The old backtracking pattern took minutes on a long heading line.
+    [Fact(Timeout = 5000)]
+    public async Task A_long_heading_line_is_outlined_in_linear_time()
+    {
+        await Task.Yield();
+        var line = "## a" + new string(' ', 20_000) + "b";
+        Assert.Single(DocSections.Outline(line));
+    }
 }

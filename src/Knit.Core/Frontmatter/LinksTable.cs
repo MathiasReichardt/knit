@@ -21,6 +21,17 @@ public static class LinksTable
     /// markdown separator pattern.
     /// </summary>
     public static IReadOnlyList<LinkRow> Parse(string body, IList<string>? warnings = null)
+        => Parse(body, warnings, normalizeSeparators: true);
+
+    /// <summary>
+    /// <see cref="Parse(string, IList{string}?)"/> with each target exactly as
+    /// the file spells it, for the checks and repairs that must find a
+    /// hand-written <c>\</c> separator.
+    /// </summary>
+    public static IReadOnlyList<LinkRow> ParseAsWritten(string body)
+        => Parse(body, null, normalizeSeparators: false);
+
+    private static List<LinkRow> Parse(string body, IList<string>? warnings, bool normalizeSeparators)
     {
         var rows = new List<LinkRow>();
         if (string.IsNullOrEmpty(body)) return rows;
@@ -90,6 +101,9 @@ public static class LinksTable
             // lenient fallback copy it into TargetPath, where every path-based
             // scan would then read it as a missing file.
             if (ExternalRefs.IsExternal(rel) && !target.Trim().StartsWith('[')) path = string.Empty;
+            // A hand-written `\` resolves on Windows only; every reader takes it
+            // as `/` so all OSes agree, and the next write stores `/`.
+            else if (normalizeSeparators && !ExternalRefs.IsExternal(rel)) path = path.Replace('\\', '/');
             if (rel == LinkRel.Parent)
             {
                 if (sawParent)

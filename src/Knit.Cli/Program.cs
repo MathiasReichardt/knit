@@ -10,16 +10,31 @@ public static class Program
 {
     public static int Main(string[] args)
     {
+        // No console attached (a service, a detached pipe) throws here; output still works.
         if (OperatingSystem.IsWindows())
         {
-            Console.OutputEncoding = Encoding.UTF8;
+            try { Console.OutputEncoding = Encoding.UTF8; }
+            catch (IOException) { }
         }
 
         ConfigureAnsi(args);
+        if (SudoNote(OperatingSystem.IsWindows(), Environment.IsPrivilegedProcess,
+                Environment.GetEnvironmentVariable("SUDO_USER") ?? Environment.GetEnvironmentVariable("DOAS_USER")) is { } note)
+            Out.Stderr().MarkupLine($"[yellow]note:[/] {Markup.Escape(note)}");
 
         try { return Run(args); }
         catch (Exception ex) { return ReportInternal(ex, args); }
     }
+
+    /// <summary>
+    /// A rewrite is a new file, owned by whoever wrote it, and only root could
+    /// hand it back: under sudo every file knit writes becomes root's. A root
+    /// container has no sudo user and gets no note.
+    /// </summary>
+    internal static string? SudoNote(bool windows, bool privileged, string? invokingUser) =>
+        windows || !privileged || string.IsNullOrEmpty(invokingUser)
+            ? null
+            : $"running as root via sudo: files knit writes become owned by root, and {invokingUser} may lose write access. Run knit as {invokingUser}.";
 
     private static int Run(string[] args)
     {
@@ -66,6 +81,7 @@ public static class Program
         root.Subcommands.Add(ConfigCommand.Build());
         root.Subcommands.Add(ConventionsCommand.Build());
         root.Subcommands.Add(KnitRootCommand.Build());
+        root.Subcommands.Add(TrustCommand.Build());
 
         root.Subcommands.Add(MoveCommand.Build());
         root.Subcommands.Add(RetypeCommand.Build());
@@ -83,6 +99,7 @@ public static class Program
 
         var parse = root.Parse(args);
         if (UnknownCommandGuard.Check(parse) is int unknown) return unknown;
+        if (TrustGuard.Check(parse, args) is int unsigned) return unsigned;
         if (FormatGuard.Check(parse, args) is int refused) return refused;
         if (RequiresGuard.Check(parse, args) is int unmet) return unmet;
         return parse.Invoke();
@@ -96,6 +113,7 @@ public static class Program
     private static int ReportInternal(Exception ex, string[] args)
     {
         var json = args.Contains("--json");
+        if (ex is Knit.Core.IO.SymlinkRefusedException or Knit.Core.IO.WriteRefusedException or Knit.Core.Paths.UserPaths.NoHomeException) return Out.Error(ex.Message, ErrorCode.Conflict, json);
         var msg = $"{ex.GetType().Name}: {ex.Message}";
         var exit = Out.Error(msg, ErrorCode.Internal, json);
         if (Environment.GetEnvironmentVariable("KNIT_DEBUG") == "1")
@@ -112,13 +130,16 @@ public static class Program
     /// </summary>
     private static void ConfigureAnsi(string[] args)
     {
-        var disable =
-            Console.IsOutputRedirected ||
+        Out.NoColor =
             !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("NO_COLOR")) ||
-            args.Contains("--no-color") ||
-            args.Contains("--json");
-        if (!disable) return;
-        AnsiConsole.Console = Out.Sized(AnsiConsole.Create(new AnsiConsoleSettings
+            args.Contains("--no-color");
+        var disable = Out.NoColor || Console.IsOutputRedirected || args.Contains("--json");
+        if (!disable)
+        {
+            Out.Prepare(AnsiConsole.Console);
+            return;
+        }
+        AnsiConsole.Console = Out.Prepare(AnsiConsole.Create(new AnsiConsoleSettings
         {
             Ansi = AnsiSupport.No,
             ColorSystem = ColorSystemSupport.NoColors,

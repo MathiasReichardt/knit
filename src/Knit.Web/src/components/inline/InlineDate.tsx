@@ -6,6 +6,7 @@ import { claimEditor, releaseEditor } from './activeEditor'
 import { opensEditor } from '../../lib/inlineKeys'
 import { WEEKDAY_LABELS, addMonths, daysInMonth, isoDate, monthGrid, monthLabel, openMonth, parseIsoDate } from '../../lib/calendar'
 import { todayIso } from '../../lib/dueStatus'
+import { useItemReadOnly } from '../../lib/itemReadOnly'
 
 interface Props {
   value: string | null | undefined
@@ -36,11 +37,12 @@ export function InlineDate({
   label,
   onChange,
   clearable = true,
-  disabled = false,
+  disabled: disabledProp = false,
   children,
   className = '',
   today = todayIso(),
 }: Props) {
+  const disabled = useItemReadOnly() || disabledProp
   // State, not a ref: the popover needs the trigger element during render,
   // and a ref's value is not readable there.
   const [triggerEl, setTriggerEl] = useState<HTMLButtonElement | null>(null)

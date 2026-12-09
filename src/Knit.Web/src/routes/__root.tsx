@@ -16,6 +16,8 @@ import { ManageSlatesDialog } from '../components/ManageSlatesDialog'
 import { JumpToRef } from '../components/JumpToRef'
 import { ActivityDrawer } from '../components/ActivityDrawer'
 import { ConnectionBanner } from '../components/ConnectionBanner'
+import { LiveUpdatesBanner } from '../components/LiveUpdatesBanner'
+import { UnsignedConfigBanner } from '../components/UnsignedConfigBanner'
 import { SearchHighlightChip } from '../components/SearchHighlightChip'
 import { BlockedDependentsDialog } from '../components/BlockedDependentsDialog'
 import { Toasts } from '../components/Toasts'
@@ -85,6 +87,8 @@ export const Route = createRootRoute({
   component: () => (
     <div className="h-screen overflow-hidden flex flex-col">
       <ConnectionBanner />
+      <UnsignedConfigBanner />
+      <LiveUpdatesBanner />
       <Header />
       <div className="flex-1 min-h-0 flex">
         <NavRail />

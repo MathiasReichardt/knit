@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Knit.Core.IO;
@@ -90,8 +91,8 @@ public static class ConfigLoader
         // beats a personal global (the team's policy wins in the team's repo),
         // and the uncommitted overlay still beats everything.
         var merged = Merge(
-            Merge(WithoutEmptyHandle(ReadGlobal().Node), WithoutEmptyHandle(ReadNode(Path.Combine(knitDir, FileName)))),
-            WithoutEmptyHandle(ReadNode(Path.Combine(knitDir, LocalFileName))));
+            Merge(WithoutEmptyHandle(ReadGlobal().Node), WithoutRefusedMounts(WithoutEmptyHandle(ReadNode(Path.Combine(knitDir, FileName))), knitDir)),
+            WithoutEmptyHandle(ReadSignedLocal(knitDir)));
         if (merged is null) return new KnitConfig();
         try
         {
@@ -110,8 +111,13 @@ public static class ConfigLoader
     /// hidden" rule broken for config. <c>Unreadable</c> is true when the file
     /// is there and its JSON is not.
     /// </summary>
+    /// An unsigned <see cref="LocalFileName"/> reads as absent — it applies nothing.
     public static (JsonObject? Node, bool Unreadable) ReadLayer(string knitDir, string fileName)
-        => ReadFile(Path.Combine(knitDir, fileName));
+    {
+        var layer = ReadFile(Path.Combine(knitDir, fileName));
+        if (fileName != LocalFileName || layer.Node is not { } node) return layer;
+        return (LocalConfigSignature.IsSigned(node) ? LocalConfigSignature.WithoutSignature(node) : null, false);
+    }
 
     /// <summary>The same, for a layer that is not inside a repo — the global file.</summary>
     public static (JsonObject? Node, bool Unreadable) ReadFile(string path)
@@ -124,7 +130,7 @@ public static class ConfigLoader
     /// <summary>One layer on its own — <see cref="FileName"/> or <see cref="LocalFileName"/>.</summary>
     public static KnitConfig? TryLoadLayer(string knitDir, string fileName)
     {
-        var node = ReadNode(Path.Combine(knitDir, fileName));
+        var node = fileName == LocalFileName ? ReadSignedLocal(knitDir) : ReadNode(Path.Combine(knitDir, fileName));
         if (node is null) return null;
         try
         {
@@ -141,8 +147,8 @@ public static class ConfigLoader
     public static void Save(string knitDir, KnitConfig config, string fileName)
     {
         Directory.CreateDirectory(knitDir);
-        AtomicFile.WriteAllBytes(Path.Combine(knitDir, fileName),
-            JsonSerializer.SerializeToUtf8Bytes(config, KnitConfigJsonContext.Default.KnitConfig));
+        AtomicFile.WriteAllText(Path.Combine(knitDir, fileName),
+            JsonSerializer.Serialize(config, KnitConfigJsonContext.Default.KnitConfig));
     }
 
     /// <summary>
@@ -160,7 +166,8 @@ public static class ConfigLoader
     public static JsonObject? ReadForWrite(string path)
     {
         var (node, unreadable) = ReadFile(path);
-        return unreadable ? null : node ?? new JsonObject();
+        if (unreadable) return null;
+        return node is null ? new JsonObject() : LocalConfigSignature.WithoutSignature(node);
     }
 
     public static string Unwritable(string label) =>
@@ -169,14 +176,40 @@ public static class ConfigLoader
     public static void SaveRawLayer(string knitDir, string fileName, JsonObject obj)
         => SaveRawFile(Path.Combine(knitDir, fileName), obj);
 
+    /// <summary>
+    /// Writes <paramref name="obj"/>. A <see cref="LocalFileName"/> is signed
+    /// on the way out, and refused when the file there is unsigned: rewriting
+    /// it would sign keys nobody on this machine reviewed.
+    /// </summary>
+    /// <exception cref="WriteRefusedException">An unsigned <see cref="LocalFileName"/> is in the way.</exception>
     public static void SaveRawFile(string path, JsonObject obj)
     {
+        if (Path.GetFileName(path) == LocalFileName)
+        {
+            if (LocalConfigSignature.Check(path) == LocalConfigSignature.State.Unsigned)
+                throw new WriteRefusedException(UnsignedWriteRefusal(path));
+            obj = LocalConfigSignature.Signed(obj);
+        }
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        AtomicFile.WriteAllText(path, Encoding.UTF8.GetString(Serialize(obj)));
+    }
+
+    public static string UnsignedWriteRefusal(string path) =>
+        $"{path} is not signed on this machine — nothing written, since writing would sign keys nobody here reviewed; " +
+        "run 'knit trust' on a terminal to review it, or delete it";
+
+    internal static byte[] Serialize(JsonObject obj)
+    {
         using var buffer = new MemoryStream();
         using (var writer = new Utf8JsonWriter(buffer, new JsonWriterOptions { Indented = true }))
             obj.WriteTo(writer);
-        AtomicFile.WriteAllBytes(path, buffer.ToArray());
+        return buffer.ToArray();
     }
+
+    // config.local.json applies only when this machine signed it (see LocalConfigSignature).
+    private static JsonObject? ReadSignedLocal(string knitDir) => ReadLayer(knitDir, LocalFileName).Node;
+
+    internal static JsonObject? ReadNodeOrNull(string path) => ReadNode(path);
 
     // Merging happens on the JSON, not on the record: the record's ctor
     // defaults make "key absent" and "key set to the default" the same value
@@ -207,6 +240,19 @@ public static class ConfigLoader
 
     // A hand-edited `"handle": ""` means unset, and must not shadow a handle
     // from a lower layer — `set` refuses it and `unset` is the way to clear.
+    // The committed layer is repo content: a mount there may not open a
+    // network share or the user's home (see MountResolver.CommittedRefusal).
+    // The mount report reads the layer on its own and names the reason.
+    private static JsonObject? WithoutRefusedMounts(JsonObject? layer, string knitDir)
+    {
+        if (layer?["mounts"] is not JsonObject mounts) return layer;
+        var root = Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(Path.GetFullPath(knitDir)))!;
+        foreach (var (name, value) in mounts.ToList())
+            if (value is JsonValue v && v.TryGetValue<string>(out var path) && MountResolver.CommittedRefusal(root, path) is not null)
+                mounts.Remove(name);
+        return layer;
+    }
+
     private static JsonObject? WithoutEmptyHandle(JsonObject? layer)
     {
         if (layer?["handle"] is JsonValue v && v.TryGetValue<string>(out var h) && h.Trim().Length == 0)

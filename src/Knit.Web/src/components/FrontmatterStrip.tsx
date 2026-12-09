@@ -28,6 +28,7 @@ import { dueStatus, dueStatusColor, formatDueDate, todayIso } from '../lib/dueSt
 import { MetaField, MetaFooter } from './MetaFields'
 import { formatShortDate } from '../lib/shortDate'
 import { useToasts } from '../stores/toasts'
+import { useItemReadOnly } from '../lib/itemReadOnly'
 
 interface Props {
   item: Item
@@ -117,11 +118,12 @@ export function FrontmatterStrip({ item }: Props) {
 function TypeField({ item }: { item: Item }) {
   const TypeIcon = TYPE_ICON[item.type]
   const [open, setOpen] = useState(false)
+  const readOnly = useItemReadOnly()
   return (
     <span className="group inline-flex items-center gap-1.5 min-w-0">
       <TypeIcon aria-hidden className={TYPE_COLOR[item.type] + ' h-4 w-4 shrink-0'} />
       <span className="truncate">{TYPE_LABEL[item.type]}</span>
-      <button
+      {!readOnly && <button
         type="button"
         onClick={() => setOpen(true)}
         title="Change type (uses retype to validate parent/children)"
@@ -129,7 +131,7 @@ function TypeField({ item }: { item: Item }) {
         className="opacity-0 group-hover:opacity-100 focus:opacity-100 p-0.5 rounded text-zinc-500 hover:text-blue-600 hover:bg-zinc-200 dark:hover:bg-zinc-800 shrink-0"
       >
         <ArrowRightLeft className="h-3 w-3" />
-      </button>
+      </button>}
       {open && <RetypeDialog item={item} onClose={() => setOpen(false)} />}
     </span>
   )
@@ -220,6 +222,7 @@ function RankField({ item }: { item: Item }) {
   const qc = useQueryClient()
   const toast = useToasts((s) => s.push)
   const [busy, setBusy] = useState(false)
+  const readOnly = useItemReadOnly()
   // Same-parent siblings query: ignores active filters because the move
   // is sibling-relative regardless of what the user has filtered.
   const siblingsQ = useQuery({
@@ -270,13 +273,13 @@ function RankField({ item }: { item: Item }) {
   ) => (
     <button
       type="button"
-      disabled={busy || disabled}
+      disabled={busy || disabled || readOnly}
       onClick={() => void move(pos)}
       title={label}
       aria-label={label}
       className={
         'p-0.5 rounded shrink-0 ' +
-        (disabled
+        (disabled || readOnly
           ? 'text-zinc-300 dark:text-zinc-700 cursor-not-allowed'
           : 'text-zinc-500 hover:text-blue-600 hover:bg-zinc-200 dark:hover:bg-zinc-800')
       }

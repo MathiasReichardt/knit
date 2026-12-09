@@ -1,4 +1,7 @@
 using Knit.Core.Discovery;
+using Knit.Core.DocFolders;
+using Knit.Core.IO;
+using Knit.Core.Paths;
 
 namespace Knit.Core.Projects;
 
@@ -25,7 +28,7 @@ public static class ProjectsLayout
         Path.Combine(ProjectsDir(repoRoot), slug);
 
     public static string ReadmePath(string repoRoot, string slug) =>
-        Path.Combine(ProjectDir(repoRoot, slug), ReadmeFileName);
+        DocFolder.ReadmeIn(ProjectDir(repoRoot, slug));
 
     public static string RoadmapPath(string repoRoot, string slug) =>
         Path.Combine(ProjectDir(repoRoot, slug), RoadmapFileName);
@@ -36,13 +39,29 @@ public static class ProjectsLayout
     public static string MilestonePath(string repoRoot, string projectSlug, string milestoneSlug) =>
         Path.Combine(MilestonesDir(repoRoot, projectSlug), $"{milestoneSlug}.md");
 
+    /// <summary>
+    /// The milestone with its project and slug as the files spell them, so a
+    /// writer stores what opens on every OS; null when there is none.
+    /// </summary>
+    public static (string Project, string Slug, string Path)? FindMilestone(
+        string repoRoot, string projectSlug, string milestoneSlug)
+    {
+        var path = MilestonePath(repoRoot, projectSlug, milestoneSlug);
+        if (!File.Exists(path)) return null;
+        var dir = ProjectsDir(repoRoot);
+        var segs = PathIdentity.OnDisk(dir, Path.GetRelativePath(dir, path))?.Split('/');
+        return segs is [var project, MilestonesDirName, var file]
+            ? (project, file[..^".md".Length], Path.Combine(dir, project, MilestonesDirName, file))
+            : (projectSlug, milestoneSlug, path);
+    }
+
     /// <summary>Project folder slugs, sorted. A folder is a project folder by
     /// existing — a missing <c>readme.md</c> is a verify finding, not a skip.</summary>
     public static IReadOnlyList<string> ProjectSlugs(string repoRoot)
     {
         var dir = ProjectsDir(repoRoot);
         if (!Directory.Exists(dir)) return [];
-        return Directory.EnumerateDirectories(dir)
+        return KnitDirectory.EnumerateDirectories(dir)
             .Select(p => Path.GetFileName(p)!)
             .OrderBy(s => s, StringComparer.Ordinal)
             .ToList();
@@ -54,7 +73,7 @@ public static class ProjectsLayout
     {
         var dir = MilestonesDir(repoRoot, projectSlug);
         if (!Directory.Exists(dir)) return [];
-        return Directory.EnumerateFiles(dir, "*.md", SearchOption.TopDirectoryOnly)
+        return KnitDirectory.EnumerateFiles(dir, "*.md")
             .OrderBy(p => p, StringComparer.Ordinal)
             .ToList();
     }

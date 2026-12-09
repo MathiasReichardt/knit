@@ -68,6 +68,9 @@ public static class RepoVerifier
         public const string Unresolved = "unresolved";
         public const string ShortId = "short_id";
         public const string AmbiguousId = "ambiguous_id";
+        /// <summary>The ref names a doc only by case folding; <see cref="ProseRef.Candidates"/>
+        /// holds it as the files spell it.</summary>
+        public const string CaseMismatch = "case_mismatch";
         public const string MissingSection = SectionCheck.MissingSection;
         public const string SuffixedAnchor = SectionCheck.SuffixedAnchor;
         /// <summary>A heading whose anchor reads <c>mermaid-&lt;n&gt;</c>: a link to it
@@ -239,29 +242,40 @@ public static class RepoVerifier
         foreach (var sourceFile in store.AllItemFiles())
         {
             var sourceDir = Path.GetDirectoryName(sourceFile)!;
-            var content = AtomicFile.ReadAllText(sourceFile);
-            foreach (var row in LinksTable.Parse(content))
+            if (TryRead(sourceFile) is not { } content) continue;
+            foreach (var row in LinksTable.ParseAsWritten(content))
             {
                 // Branch / Repo / PR point outside the repo — a URL or a name
                 // git owns. Nothing here can check them (Knit never shells out
                 // to git), and reading them as paths would report every one as
                 // broken. `knit link` validates what it can at write time.
                 if (ExternalRefs.IsExternal(row.Rel)) continue;
-                var abs = Path.GetFullPath(Path.Combine(sourceDir, row.TargetPath));
-                if (!File.Exists(abs)) broken.Add(new BrokenLink(sourceFile, row, abs));
+                if (BrokenTarget(root, sourceDir, row) is { } abs) broken.Add(new BrokenLink(sourceFile, row, abs));
             }
         }
         foreach (var file in KbLayout.EnumerateArtifactFiles(root))
         {
-            var content = AtomicFile.ReadAllText(file);
-            foreach (var row in LinksTable.Parse(content))
+            if (TryRead(file) is not { } content) continue;
+            foreach (var row in LinksTable.ParseAsWritten(content))
             {
                 if (ExternalRefs.IsExternal(row.Rel)) continue;
-                var abs = Path.GetFullPath(Path.Combine(KbLayout.ArtifactSourceDir(file), row.TargetPath));
-                if (!File.Exists(abs)) broken.Add(new BrokenLink(file, row, abs));
+                if (BrokenTarget(root, KbLayout.ArtifactSourceDir(file), row) is { } abs) broken.Add(new BrokenLink(file, row, abs));
             }
         }
         return broken;
+    }
+
+    /// <summary>
+    /// The expected path of a row whose target is broken, or null. A `\`
+    /// separator counts as broken on every OS: it resolves on Windows only,
+    /// and markdown viewers never follow it. Relink rewrites it to `/`.
+    /// </summary>
+    private static string? BrokenTarget(string root, string sourceDir, LinkRow row)
+    {
+        var target = row.TargetPath.Replace('\\', '/');
+        return target == row.TargetPath && LinkTargetExists(root, sourceDir, target)
+            ? null
+            : Path.GetFullPath(Path.Combine(sourceDir, target));
     }
 
     /// <summary>
@@ -277,13 +291,14 @@ public static class RepoVerifier
         foreach (var sourceFile in store.AllItemFiles())
         {
             var sourceDir = Path.GetDirectoryName(sourceFile)!;
-            var content = AtomicFile.ReadAllText(sourceFile);
+            if (TryRead(sourceFile) is not { } content) continue;
             foreach (var row in LinksTable.Parse(content))
             {
                 if (!LinkPath.LooksLikeItemTarget(row.TargetPath)) continue;
                 if (LinkPath.ItemIdFromTarget(row.TargetPath) is not null) continue; // resolves fine
                 var abs = Path.GetFullPath(Path.Combine(sourceDir, row.TargetPath));
-                if (!File.Exists(abs)) continue; // already a BrokenLink — don't double-report
+                if (NetworkPath.Is(abs) || !File.Exists(abs) || !PathIdentity.ExistsAsSpelled(sourceDir, row.TargetPath))
+                    continue; // already a BrokenLink — don't double-report
                 malformed.Add(new MalformedItemLink(sourceFile, row, LinkPath.CandidateIdFromTarget(row.TargetPath) ?? string.Empty));
             }
         }
@@ -301,7 +316,7 @@ public static class RepoVerifier
 
         void CheckOne(string file)
         {
-            var content = AtomicFile.ReadAllText(file);
+            if (TryRead(file) is not { } content) return;
             var (fm, body) = SplitFrontmatter(content);
             if (fm.Length == 0) return;
             var fields = yaml.Parse(fm);
@@ -347,15 +362,17 @@ public static class RepoVerifier
         var dangling = new List<DanglingOrigin>();
         foreach (var file in KbLayout.EnumerateArtifactFiles(root))
         {
-            var (fm, _) = SplitFrontmatter(AtomicFile.ReadAllText(file));
+            if (TryRead(file) is not { } text) continue;
+            var (fm, _) = SplitFrontmatter(text);
             if (fm.Length == 0) continue;
             var fields = yaml.Parse(fm);
             if (!fields.TryGetValue("origin", out var v)) continue;
             foreach (var token in AsRefList(v))
             {
                 if (!Ref.TryParse(token, out var r)) { dangling.Add(new DanglingOrigin(file, token)); continue; }
-                var resolved = RefResolver.Resolve(r, root).GetValueOrThrow();
-                if (!resolved.Exists) dangling.Add(new DanglingOrigin(file, token));
+                // An ambiguous origin points nowhere certain: as broken as a missing one.
+                try { if (!RefResolver.Resolve(r, root).GetValueOrThrow().Exists) dangling.Add(new DanglingOrigin(file, token)); }
+                catch (AmbiguousRefException) { dangling.Add(new DanglingOrigin(file, token)); }
             }
         }
         return dangling;
@@ -407,7 +424,7 @@ public static class RepoVerifier
                 continue;
             }
             var readme = ProjectsLayout.ReadmePath(root, item.Project);
-            if (!File.Exists(readme))
+            if (!LinkTargetExists(root, ProjectsLayout.ProjectsDir(root), Path.GetRelativePath(ProjectsLayout.ProjectsDir(root), readme)))
                 issues.Add(new ProjectPointerIssue(file, item.Id, item.Type, item.Project,
                     $"dangling doc-folder slug — no file at {readme}"));
         }
@@ -467,10 +484,10 @@ public static class RepoVerifier
         {
             var dir = ProjectsLayout.MilestonesDir(root, project);
             if (!Directory.Exists(dir)) continue;
-            foreach (var sub in Directory.EnumerateDirectories(dir))
+            foreach (var sub in KnitDirectory.EnumerateDirectories(dir))
                 findings.Add(new MalformedMilestone(sub,
                     "sub-folder under milestones/ — milestones are flat <slug>.md files"));
-            foreach (var file in Directory.EnumerateFiles(dir))
+            foreach (var file in KnitDirectory.EnumerateFiles(dir))
             {
                 if (!file.EndsWith(".md", StringComparison.OrdinalIgnoreCase))
                 {
@@ -635,10 +652,10 @@ public static class RepoVerifier
         var itemsDir = RepoDiscovery.ItemsDir(root);
         if (!Directory.Exists(itemsDir)) return results;
 
-        foreach (var file in Directory.EnumerateFiles(itemsDir, "*.md", SearchOption.TopDirectoryOnly))
+        foreach (var file in KnitDirectory.EnumerateFiles(itemsDir, "*.md"))
             CheckEntry(file, ItemLayout.EntryName(file));
 
-        foreach (var dir in Directory.EnumerateDirectories(itemsDir))
+        foreach (var dir in KnitDirectory.EnumerateDirectories(itemsDir))
             results.Add(new InvalidItemFile(dir,
                 "a folder in items/ — items are flat <id>-<slug>.md files; nothing in it loads or shows in list/tree"));
         return results;
@@ -673,6 +690,10 @@ public static class RepoVerifier
             if (nameIdValid && !string.Equals(fmId, nameId, StringComparison.OrdinalIgnoreCase))
                 results.Add(new InvalidItemFile(file,
                     $"id mismatch: frontmatter '{fmId}' vs name '{nameId}'"));
+            if (!fields.TryGetValue("created", out var created) || string.IsNullOrWhiteSpace(created?.ToString()))
+                results.Add(new InvalidItemFile(file, "missing 'created' — it reads as the current time, and the next write stores that"));
+            foreach (var problem in ItemFile.FieldProblems(fields).Concat(ItemFile.CommentProblems(content)))
+                results.Add(new InvalidItemFile(file, $"{problem} — every write to this item is refused until it is fixed"));
         }
     }
 
@@ -698,6 +719,11 @@ public static class RepoVerifier
     ///   by a write that died before its rename, anywhere under <c>.knit/</c>.</item>
     /// </list>
     /// </summary>
+    private static readonly EnumerationOptions AllFolders = new()
+    {
+        RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = FileAttributes.ReparsePoint
+    };
+
     public static IReadOnlyList<StrayFile> ScanStrayFiles(string root)
     {
         var results = new List<StrayFile>();
@@ -710,9 +736,14 @@ public static class RepoVerifier
                     .Concat(DesignsLayout.CompletedDesignDocs(root))
                     .Select(Path.GetFullPath),
                 StringComparer.OrdinalIgnoreCase);
-            foreach (var file in Directory.EnumerateFiles(designsDir, "*.md", SearchOption.AllDirectories))
+            foreach (var file in KnitDirectory.EnumerateFiles(designsDir, "*.md", recursive: true))
             {
-                if (visible.Contains(Path.GetFullPath(file))) continue;
+                if (visible.Contains(Path.GetFullPath(file)))
+                {
+                    if (Unreadable(file) is { } why)
+                        results.Add(new StrayFile(file, $"unreadable: {why} — left out of every other check"));
+                    continue;
+                }
                 results.Add(new StrayFile(file,
                     "won't appear in 'design list' — active designs must be <slug>-design.md at the " +
                     "designs/ root; archived ones live under completed/<slug>/"));
@@ -722,7 +753,7 @@ public static class RepoVerifier
         var kbDir = KbLayout.KbDir(root);
         if (Directory.Exists(kbDir))
         {
-            foreach (var file in Directory.EnumerateFiles(kbDir, "*.md", SearchOption.AllDirectories))
+            foreach (var file in KnitDirectory.EnumerateFiles(kbDir, "*.md", recursive: true))
             {
                 var rel = Path.GetRelativePath(kbDir, file).Replace('\\', '/');
                 var segs = rel.Split('/');
@@ -740,6 +771,8 @@ public static class RepoVerifier
                     results.Add(new StrayFile(file,
                         $"under unknown KB bucket folder '{segs[0]}' (valid: adrs, docs, features, logs, " +
                         "ideas, sources) — absent from the KB browser"));
+                else if (Unreadable(file) is { } why)
+                    results.Add(new StrayFile(file, $"unreadable: {why} — left out of every other check"));
             }
         }
 
@@ -748,7 +781,7 @@ public static class RepoVerifier
         {
             // Project docs live one folder per slug — a file directly at the
             // projects/ root belongs to no project and never shows anywhere.
-            foreach (var file in Directory.EnumerateFiles(projectsDir))
+            foreach (var file in KnitDirectory.EnumerateFiles(projectsDir))
                 results.Add(new StrayFile(file,
                     "directly under projects/ with no project folder — project docs live in projects/<slug>/"));
         }
@@ -760,12 +793,44 @@ public static class RepoVerifier
 
         var knitDir = RepoDiscovery.KnitDir(root);
         if (Directory.Exists(knitDir))
-            foreach (var file in Directory.EnumerateFiles(knitDir, $"{AtomicFile.TempPrefix}*{AtomicFile.TempSuffix}",
-                         SearchOption.AllDirectories))
+            foreach (var file in KnitDirectory.EnumerateFiles(knitDir, $"{AtomicFile.TempPrefix}*{AtomicFile.TempSuffix}", recursive: true))
                 results.Add(new StrayFile(file,
                     "left by a write that was interrupted before it finished — the file beside it is intact; safe to delete"));
 
+        foreach (var link in KnitLinks(knitDir))
+            results.Add(new StrayFile(link,
+                "a symlink or junction — knit never reads, writes or lists through one, so what it points to " +
+                "shows nowhere; replace it with the real file or folder"));
+
+        // A file is named by the scan that reads it; a folder's content never gets listed at all.
+        if (Directory.Exists(knitDir))
+            foreach (var dir in Directory.EnumerateDirectories(knitDir, "*", AllFolders)
+                         .Where(NotUtf8FileException.HasUnspellableName).Order(StringComparer.Ordinal))
+                results.Add(new StrayFile(dir, $"a folder: {NotUtf8FileException.NameReason}; nothing in it shows"));
+
         return results;
+    }
+
+    /// <summary>Every symlink / junction under <c>.knit/</c>, <c>.knit</c> itself
+    /// included — the entries <see cref="KnitDirectory"/> leaves out. Not descended into.</summary>
+    private static IEnumerable<string> KnitLinks(string knitDir)
+    {
+        if (!Directory.Exists(knitDir)) yield break;
+        if (PathContainment.SymlinkInKnitTree(knitDir) is { } top) { yield return top; yield break; }
+        var all = new EnumerationOptions { AttributesToSkip = 0, IgnoreInaccessible = true };
+        var pending = new Stack<string>([knitDir]);
+        while (pending.Count > 0)
+        {
+            var dir = pending.Pop();
+            foreach (var entry in Directory.EnumerateFileSystemEntries(dir, "*", all).Order(StringComparer.Ordinal))
+            {
+                FileAttributes attrs;
+                try { attrs = File.GetAttributes(entry); }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { continue; }
+                if ((attrs & FileAttributes.ReparsePoint) != 0) yield return entry;
+                else if ((attrs & FileAttributes.Directory) != 0) pending.Push(entry);
+            }
+        }
     }
 
     /// <summary>
@@ -794,7 +859,7 @@ public static class RepoVerifier
         foreach (var dir in dirs.Where(Directory.Exists))
         {
             var inItems = dir == itemsDir;
-            var files = Directory.EnumerateFiles(dir, "*", inItems ? SearchOption.TopDirectoryOnly : SearchOption.AllDirectories);
+            var files = KnitDirectory.EnumerateFiles(dir, "*", recursive: !inItems);
             foreach (var file in files.Select(Path.GetFullPath))
             {
                 if (file.EndsWith(".md", StringComparison.OrdinalIgnoreCase)) continue;
@@ -812,7 +877,7 @@ public static class RepoVerifier
                     results.Add(new StrayFile(file, "no body links to it — link it from the doc it belongs to, or delete it"));
                 else if (file.EndsWith(".svg", StringComparison.OrdinalIgnoreCase)
                          && !sources.Any(s => string.Equals(Path.GetDirectoryName(s), Path.GetDirectoryName(file),
-                             StringComparison.OrdinalIgnoreCase)))
+                             StringComparison.Ordinal)))
                     results.Add(new StrayFile(file,
                         "an SVG sits next to the doc that embeds it — move it beside the linking doc"));
             }
@@ -823,7 +888,7 @@ public static class RepoVerifier
     /// <summary>Every existing file a body links by relative path, with the bodies that link it.</summary>
     private static Dictionary<string, List<string>> LinkedFiles(ItemStore store, string root)
     {
-        var map = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
+        var map = new Dictionary<string, List<string>>(StringComparer.Ordinal);
         foreach (var file in ProseFiles(store, root))
         {
             string content;
@@ -856,10 +921,10 @@ public static class RepoVerifier
         var knitDir = RepoDiscovery.KnitDir(root);
         if (!Directory.Exists(knitDir)) return [];
         var results = new List<SvgFinding>();
-        foreach (var file in Directory.EnumerateFiles(knitDir, "*.svg", SearchOption.AllDirectories).Order(StringComparer.Ordinal))
+        foreach (var file in KnitDirectory.EnumerateFiles(knitDir, "*.svg", recursive: true).Order(StringComparer.Ordinal))
         {
             string text;
-            try { text = AtomicFile.ReadAllText(file); }
+            try { text = AtomicFile.ReadAllTextLenient(file); }
             catch (Exception ex) { results.Add(new SvgFinding(file, $"unreadable: {ex.Message}")); continue; }
             results.AddRange(SvgDoc.Check(text).Select(r => new SvgFinding(file, r)));
         }
@@ -1005,7 +1070,8 @@ public static class RepoVerifier
         var groups = new Dictionary<(string Bucket, string Id), List<string>>();
         foreach (var file in KbLayout.EnumerateArtifactFiles(root))
         {
-            var (fm, _) = SplitFrontmatter(AtomicFile.ReadAllText(file));
+            if (TryRead(file) is not { } text) continue;
+            var (fm, _) = SplitFrontmatter(text);
             if (fm.Length == 0) continue;
             var fields = yaml.Parse(fm);
             var id = fields.TryGetValue("id", out var raw) ? raw?.ToString()?.Trim() : null;
@@ -1067,7 +1133,8 @@ public static class RepoVerifier
 
     private static string? ReadField(string path, IFrontmatterSerializer yaml, string field)
     {
-        var (fm, _) = SplitFrontmatter(AtomicFile.ReadAllText(path));
+        if (TryRead(path) is not { } text) return null;
+        var (fm, _) = SplitFrontmatter(text);
         if (fm.Length == 0) return null;
         var value = yaml.Parse(fm).TryGetValue(field, out var raw) ? raw?.ToString()?.Trim() : null;
         return string.IsNullOrEmpty(value) ? null : value;
@@ -1109,15 +1176,15 @@ public static class RepoVerifier
         foreach (var m in declared)
         {
             var count = counts.GetValueOrDefault(m.Name);
-            // A global mount is required to be absolute, so portability
-            // is not a defect there — and one that is missing on this machine
-            // is only this repo's problem if a source actually rides on it,
-            // otherwise every repo would warn about someone else's directory.
+            // A global mount missing on this machine is only this repo's
+            // problem if a source actually rides on it, otherwise every repo
+            // would warn about someone else's directory.
             var global = m.Source == MountSource.Global;
-            var reason =
-                !m.Resolves ? (global && count == 0 ? null : "directory does not exist")
-                : !m.Portable && !global ? "absolute path is not portable to another machine"
-                : null;
+            var reason = m.Refused
+                ?? (global && count == 0
+                    ? null
+                    : MountResolver.OsSpecific(m.DeclaredPath, m.Source)
+                      ?? (m.Resolves ? null : "directory does not exist"));
             rows.Add(new MountStatus(
                 m.Name,
                 m.DeclaredPath,
@@ -1168,7 +1235,8 @@ public static class RepoVerifier
             if (string.IsNullOrEmpty(stored)) continue;
             var mount = FmString(fm, "mount");
             var mounted = !string.IsNullOrEmpty(mount);
-            if (mounted && !MountResolver.TryResolveDir(root, config, mount!, out _, out _)) continue;
+            var baseDir = root;
+            if (mounted && !MountResolver.TryResolveDir(root, config, mount!, out baseDir, out _)) continue;
 
             var target = MountResolver.ResolveSource(root, config, mount, stored);
             if (target.Reason is not null)
@@ -1179,7 +1247,7 @@ public static class RepoVerifier
             var scope = mounted ? TargetScope.Judged : ScopeOf(root, config, target.FullPath);
             if (scope == TargetScope.OutsideRepo)
                 issues.Add(new MissingSource(file, mount, stored, target.FullPath, OutsideRepoReason));
-            else if (scope == TargetScope.Judged && !File.Exists(target.FullPath) && !Directory.Exists(target.FullPath))
+            else if (scope == TargetScope.Judged && !PathIdentity.ExistsAsSpelled(baseDir, stored))
                 issues.Add(new MissingSource(file, mount, stored, target.FullPath, "does not exist"));
         }
         return issues;
@@ -1193,7 +1261,8 @@ public static class RepoVerifier
         foreach (var file in KbLayout.EnumerateArtifactFiles(root))
         {
             if (!file.StartsWith(sourcesDir, StringComparison.OrdinalIgnoreCase)) continue;
-            var (fm, _) = SplitFrontmatter(AtomicFile.ReadAllText(file));
+            if (TryRead(file) is not { } text) continue;
+            var (fm, _) = SplitFrontmatter(text);
             if (fm.Length == 0) continue;
             yield return (file, yaml.Parse(fm));
         }
@@ -1219,11 +1288,12 @@ public static class RepoVerifier
         var covering = MountResolver.FindCovering(root, config, fullPath);
         if (covering.Count > 0)
             return covering.All(m => m.Resolves) ? TargetScope.Judged : TargetScope.MachineState;
-        return IsUnder(Path.GetFullPath(root), fullPath) ? TargetScope.Judged : TargetScope.OutsideRepo;
+        return PathContainment.IsContained(Path.GetFullPath(root), fullPath) ? TargetScope.Judged : TargetScope.OutsideRepo;
     }
 
     internal static readonly Regex CodeSpanRe = new(@"`([^`\n]+)`", RegexOptions.Compiled);
-    internal static readonly Regex LinkRe = new(@"(!?)\[[^\]]*\]\(([^)\s]+)(?:\s+[^)]*)?\)", RegexOptions.Compiled);
+    // Linear time: backtracking is quadratic in a long line of unclosed links.
+    internal static readonly Regex LinkRe = new(@"(!?)\[[^\]]*\]\(([^)\s]+)(?:\s+[^)]*)?\)", RegexOptions.NonBacktracking);
     internal static readonly Regex ProtocolRe = new(@"^[a-z][a-z0-9+.-]*:", RegexOptions.Compiled | RegexOptions.IgnoreCase);
     private static readonly Regex ListItemRe = new(@"^([-*+]|\d+[.)])(\s|$)", RegexOptions.Compiled);
 
@@ -1257,15 +1327,30 @@ public static class RepoVerifier
                 refs.Add(new ProseRef(file, d.ToString(), finding.Reason, finding.Candidates));
                 return;
             }
-            var (path, exists) = d.Resolve(root);
+            string path;
+            bool exists;
+            DocRef onDisk;
+            try { (path, exists, onDisk) = d.Resolve(root); }
+            catch (AmbiguousRefException ex)
+            {
+                refs.Add(new ProseRef(file, d.ToString(), ProseRefReasons.AmbiguousId, ex.Candidates));
+                return;
+            }
             if (!exists)
             {
                 refs.Add(new ProseRef(file, d.ToString(), ProseRefReasons.Unresolved, []));
                 return;
             }
+            // An ADR number prefix expands to the full slug; anything else that
+            // differs only resolved by case folding.
+            if (!onDisk.Doc.StartsWith(d.Doc, StringComparison.Ordinal))
+            {
+                refs.Add(new ProseRef(file, d.ToString(), ProseRefReasons.CaseMismatch, [onDisk.ToString()]));
+                return;
+            }
             if (d.SvgFile is { } svg)
             {
-                if (!File.Exists(Path.Combine(Path.GetDirectoryName(path)!, svg)))
+                if (!PathIdentity.ExistsAsSpelled(Path.GetDirectoryName(path)!, svg))
                     refs.Add(new ProseRef(file, d.ToString(), ProseRefReasons.Unresolved, []));
                 return;
             }
@@ -1309,7 +1394,7 @@ public static class RepoVerifier
                     var scope = ScopeOf(root, config, abs);
                     if (scope == TargetScope.OutsideRepo)
                         links.Add(new ProseLink(file, isImage, target, abs, ProseLinkReasons.OutsideRepo));
-                    else if (scope == TargetScope.Judged && !File.Exists(abs) && !Directory.Exists(abs))
+                    else if (scope == TargetScope.Judged && !PathIdentity.ExistsAsSpelled(sourceDir, clean))
                         links.Add(new ProseLink(file, isImage, target, abs, ProseLinkReasons.Missing));
                 }
             }
@@ -1329,6 +1414,20 @@ public static class RepoVerifier
             d.Ref is { Bucket: Bucket.Item } r && string.Equals(r.Slug, prefix, StringComparison.OrdinalIgnoreCase)
                 ? d.WithRef(new Ref(Bucket.Item, fullId))
                 : null);
+        if (changed) AtomicFile.WriteAllText(sourcePath, string.Join('\n', lines));
+        return changed;
+    }
+
+    /// <summary>
+    /// <c>relink</c> repair for a <see cref="ProseRefReasons.CaseMismatch"/>
+    /// finding: rewrite every scanned occurrence of <paramref name="written"/>
+    /// to <paramref name="onDisk"/>. Returns true when the file changed.
+    /// </summary>
+    public static bool ApplyRefCaseRepair(string sourcePath, string written, string onDisk)
+    {
+        if (!DocRef.TryParse(onDisk, out var next)) return false;
+        var lines = AtomicFile.ReadAllText(sourcePath).Split('\n');
+        var changed = RewriteRefs(lines, d => d.ToString() == written ? next : null);
         if (changed) AtomicFile.WriteAllText(sourcePath, string.Join('\n', lines));
         return changed;
     }
@@ -1436,7 +1535,7 @@ public static class RepoVerifier
         foreach (var file in DesignsLayout.CompletedDesignDocs(root)) yield return file;
         var projectsDir = ProjectsLayout.ProjectsDir(root);
         if (!Directory.Exists(projectsDir)) yield break;
-        foreach (var file in Directory.EnumerateFiles(projectsDir, "*.md", SearchOption.AllDirectories).Order(StringComparer.Ordinal))
+        foreach (var file in KnitDirectory.EnumerateFiles(projectsDir, "*.md", recursive: true).Order(StringComparer.Ordinal))
             yield return file;
     }
 
@@ -1508,13 +1607,20 @@ public static class RepoVerifier
     /// <summary>
     /// Best-effort relink candidate for a broken <c>## Links</c> target:
     /// extract a uuid from the old path and find a current item with the
-    /// same id, else match a KB artifact by basename. Returns the new
+    /// same id, else match a KB artifact or design doc by basename. Returns the new
     /// (source-relative) target string or null when ambiguous / missing.
     /// Mirrors <c>knit relink</c>.
     /// </summary>
     public static string? ResolveRelinkCandidate(ItemStore store, string root, string sourceFile, string targetPath)
     {
         var sourceDir = Path.GetDirectoryName(sourceFile)!;
+        var slashed = targetPath.Replace('\\', '/');
+        if (slashed != targetPath && LinkTargetExists(root, sourceDir, slashed)) return slashed;
+        targetPath = slashed;
+        // Only the letter case is off: the file as spelled on disk is the one meant.
+        if (PathIdentity.Folded(sourceDir, targetPath) is { } folded && folded != targetPath
+            && LinkTargetExists(root, sourceDir, folded))
+            return folded;
         var hintId = LinkPath.ItemIdFromTarget(targetPath);
         if (hintId is not null)
         {
@@ -1524,6 +1630,8 @@ public static class RepoVerifier
         }
         var basename = Path.GetFileName(targetPath);
         var matches = KbLayout.EnumerateArtifactFiles(root)
+            .Concat(DesignsLayout.ActiveDesignDocs(root))
+            .Concat(DesignsLayout.CompletedDesignDocs(root))
             .Where(f => string.Equals(Path.GetFileName(f), basename, StringComparison.OrdinalIgnoreCase))
             .ToList();
         if (matches.Count == 1)
@@ -1569,12 +1677,33 @@ public static class RepoVerifier
         return false;
     }
 
-    private static bool IsUnder(string root, string candidate)
+    /// <summary>A target named by repo content: a network path outside the
+    /// root counts as missing without being probed — see <see cref="NetworkPath"/>.</summary>
+    // A scan skips a file it can't read: ScanItemFiles / ScanStrayFiles name it,
+    // and one locked file must not abort the whole verify.
+    private static string? TryRead(string file)
     {
-        var sep = Path.DirectorySeparatorChar.ToString();
-        var rootWithSep = root.EndsWith(sep, StringComparison.Ordinal) ? root : root + sep;
-        var cmp = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
-        return candidate.StartsWith(rootWithSep, cmp) || string.Equals(candidate, root, cmp);
+        try { return AtomicFile.ReadAllText(file); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
+    }
+
+    // A full read, not just an open: a file that isn't UTF-8 opens fine and is
+    // then refused by every reader.
+    private static string? Unreadable(string file)
+    {
+        try
+        {
+            AtomicFile.ReadAllText(file);
+            return null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return ex.Message; }
+    }
+
+    private static bool LinkTargetExists(string root, string baseDir, string relative)
+    {
+        var abs = Path.GetFullPath(Path.Combine(baseDir, relative));
+        return (!NetworkPath.Is(abs) || PathContainment.IsContained(Path.GetFullPath(root), abs))
+            && File.Exists(abs) && PathIdentity.ExistsAsSpelled(baseDir, relative);
     }
 
     private static (string fm, string body) SplitFrontmatter(string content)

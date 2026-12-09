@@ -5,6 +5,7 @@ using Knit.Core.Config;
 using Knit.Core.Discovery;
 using Knit.Core.Domain;
 using Knit.Core.Frontmatter;
+using Knit.Core.IO;
 using Knit.Data;
 using Knit.Data.StatusPage;
 using Spectre.Console;
@@ -36,6 +37,7 @@ public static class VerifyCommand
         {
             var json = parse.GetValue(GlobalOptions.Json);
             var strict = parse.GetValue(strictOpt);
+            using var lockedReads = AtomicFile.RememberLockedReads();
 
             var invalidItems = RepoVerifier.ScanItemFiles(ctx.Root, ctx.Yaml);
             var strayFiles = RepoVerifier.ScanStrayFiles(ctx.Root)
@@ -303,7 +305,7 @@ public static class VerifyCommand
                         $"{{\"source\":\"{Escape(p.SourcePath)}\"," +
                         $"\"ref\":\"{Escape(p.Ref)}\"," +
                         $"\"reason\":\"{p.Reason}\"," +
-                        $"\"candidates\":[{string.Join(',', p.Candidates.Select(c => $"\"{c}\""))}]}}");
+                        $"\"candidates\":[{string.Join(',', p.Candidates.Select(c => $"\"{Escape(c)}\""))}]}}");
                 }
                 sw.Write("],\"prose_links\":[");
                 for (var i = 0; i < proseLinks.Count; i++)
@@ -691,7 +693,7 @@ public static class VerifyCommand
                     AnsiConsole.MarkupLine(
                         "[dim]hint: prose refs aren't auto-maintained — fix the source, or rename via " +
                         "'knit kb rename'; after renaming a heading, grep the old section ref. " +
-                        "'knit relink' expands a short item: ref that is still unique. " +
+                        "'knit relink' expands a short item: ref that is still unique and respells a case_mismatch. " +
                         "Pass --strict to fail CI on these.[/]");
                 if (sourcePaths.Count > 0)
                 {
@@ -833,6 +835,8 @@ public static class VerifyCommand
         RepoVerifier.ProseRefReasons.AmbiguousId =>
             $" [dim]ambiguous short id — matches {string.Join(", ", p.Candidates.Take(5))}" +
             (p.Candidates.Count > 5 ? $" +{p.Candidates.Count - 5} more" : "") + "[/]",
+        RepoVerifier.ProseRefReasons.CaseMismatch =>
+            $" [dim]letter case differs from the file — write {Markup.Escape(p.Candidates[0])}[/]",
         RepoVerifier.ProseRefReasons.MissingSection =>
             " [dim]no such section — list the anchors with 'knit ref show <ref> --sections'[/]",
         RepoVerifier.ProseRefReasons.SuffixedAnchor =>

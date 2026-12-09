@@ -385,8 +385,10 @@ the API is unauthenticated and carries every mutator the CLI has, so
 anyone who can reach the port can edit the repo. `knit web` prints a
 warning whenever the bind isn't loopback.
 
-A loopback bind only answers requests addressed to `localhost` or a loopback
-IP, so a hosts-file alias or reverse proxy gets a 403. Scripts calling the API
+The server only answers requests addressed to `localhost` or a loopback IP
+(any IP with `--host`), so a hosts-file alias, a container name or a reverse
+proxy gets a 403 until you name it with `--allowed-host <name>` — only for a
+name whose DNS you control. Scripts calling the API
 directly send `Content-Type: application/json` on every write, also a bodyless
 `DELETE` or `POST` (`curl -X DELETE -H 'Content-Type: application/json' …`);
 without it the write gets a 415. See [SECURITY.md](SECURITY.md) for the threat
@@ -542,6 +544,9 @@ has its own history.
 schema, merged over `config.json` key by key (`mounts` merge per name),
 and is gitignored by `knit init`. Use it when a location differs on your
 machine only: `knit mount set docs D:/checkouts/company-docs --local`.
+Knit signs the file when it writes it; one it did not write on this
+machine (cloned, downloaded, edited by hand) refuses every command until
+you delete it or review it with `knit trust`.
 An unresolved mount is a **config problem, not a broken entry** — the KB
 entry stays valid and listed, only opening the file is disabled, and
 `knit verify` reports the mount once with the number of sources riding

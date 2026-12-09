@@ -94,6 +94,27 @@ public class DocFolderDeleteTests
     }
 
     [Fact]
+    public void A_sibling_differing_only_in_case_blocks_the_delete_where_the_filesystem_tells_them_apart()
+    {
+        if (!OperatingSystem.IsLinux()) return;
+        using var tmp = new DocFolderTempDir();
+        var baseDir = tmp.Base("docs");
+        var readme = DocFolder.FolderReadmePath(baseDir, "grown");
+        var folder = Path.GetDirectoryName(readme)!;
+        Directory.CreateDirectory(folder);
+        File.WriteAllText(readme, "# grown\n");
+        var upper = Path.Combine(folder, DocFolder.ReadmeFileName.ToUpperInvariant());
+        var index = Path.Combine(folder, DocFolder.IndexFileName.ToUpperInvariant());
+        File.WriteAllText(upper, "# other\n");
+        File.WriteAllText(index, "# other\n");
+
+        var plan = DocFolderDelete.Plan(baseDir, readme).GetValueOrThrow();
+
+        Assert.Equal([index, upper], plan.Blockers.Order(StringComparer.Ordinal));
+        Assert.False(DocFolderDelete.Execute(baseDir, plan, deleteFolder: false).GetValueOrThrow());
+    }
+
+    [Fact]
     public void Folder_entry_with_blockers_needs_deleteFolder()
     {
         using var tmp = new DocFolderTempDir();

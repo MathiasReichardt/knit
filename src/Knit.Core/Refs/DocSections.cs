@@ -18,8 +18,9 @@ public sealed record DocHeading(int Level, string Text, string Anchor, bool Suff
 /// </summary>
 public static partial class DocSections
 {
-    [GeneratedRegex(@"^(#{1,6})\s+(.+?)\s*#*\s*$")]
-    private static partial Regex HeadingRe();
+    // Linear time: the backtracking engine is cubic in a long heading line, and
+    // verify outlines every committed file.
+    private static readonly Regex Heading = new(@"^(#{1,6})\s+(.+?)\s*#*\s*$", RegexOptions.NonBacktracking);
 
     [GeneratedRegex(@"^\s*(`{3,}|~{3,})")]
     private static partial Regex FenceRe();
@@ -48,7 +49,7 @@ public static partial class DocSections
                 continue;
             }
             if (fence is not null) continue;
-            var m = HeadingRe().Match(lines[i]);
+            var m = Heading.Match(lines[i]);
             if (!m.Success) continue;
             var text = m.Groups[2].Value.Trim();
             if (text.Length == 0) continue;
@@ -68,7 +69,7 @@ public static partial class DocSections
                 break;
             }
             while (end > line && lines[end].Trim().Length == 0) end--;
-            var slug = Slug.From(text);
+            var slug = Slug.Anchor(text);
             var n = seen.GetValueOrDefault(slug);
             seen[slug] = n + 1;
             result.Add(new DocHeading(level, text, n == 0 ? slug : $"{slug}-{n + 1}", n > 0, line, end));

@@ -139,18 +139,50 @@ public class MountCliTests
     }
 
     [Fact]
-    public void An_absolute_value_is_accepted_but_reported_as_not_portable()
+    public void An_absolute_value_is_refused_in_the_committed_config_and_taken_with_local()
     {
         using var root = new TempKnitRoot();
         Init(root);
         var abs = Path.GetFullPath(Path.Combine(root.Path, "..", $"abs-{Guid.NewGuid():N}"));
         Directory.CreateDirectory(abs);
 
-        var r = root.Run("mount", "add", "docs", abs);
-        Assert.Equal(0, r.ExitCode);
-        // Said on stderr so stdout stays capture-clean.
-        Assert.Contains("not portable", r.Stderr);
+        var refused = root.Run("mount", "add", "docs", abs, "--json");
+        Assert.NotEqual(0, refused.ExitCode);
+        Assert.Contains("--local", refused.Stderr);
+        Assert.DoesNotContain("docs", ConfigText(root, ConfigLoader.FileName));
+
+        Assert.Equal(0, root.Run("mount", "add", "docs", abs, "--local").ExitCode);
+        Assert.True(Mounts(root)[0].GetProperty("resolves").GetBoolean());
+    }
+
+    [Fact]
+    public void A_hand_edited_committed_mount_over_home_is_listed_as_refused_and_verify_names_it()
+    {
+        using var root = new TempKnitRoot();
+        Init(root);
+        File.WriteAllText(Path.Combine(root.Path, ".knit", ConfigLoader.FileName), """{ "mounts": { "home": "~" } }""");
+
+        var listed = Mounts(root);
+        Assert.False(listed[0].GetProperty("resolves").GetBoolean());
+        Assert.True(listed[0].TryGetProperty("refused", out _));
+        var verify = root.Run("verify", "--json");
+        Assert.Contains("repo-relative mount paths only", verify.Stdout);
+    }
+
+    // Resolves on Windows only, so verify warns on every OS — but never fails.
+    [Fact]
+    public void A_backslash_in_a_committed_mount_is_listed_not_portable_and_verify_warns()
+    {
+        using var root = new TempKnitRoot();
+        Init(root);
+        var rel = Outside(root, $"docs-{Guid.NewGuid():N}");
+        File.WriteAllText(Path.Combine(root.Path, ".knit", ConfigLoader.FileName),
+            "{ \"mounts\": { \"docs\": \"" + rel.Replace("/", "\\\\") + "\" } }");
+
         Assert.False(Mounts(root)[0].GetProperty("portable").GetBoolean());
+        var verify = root.Run("verify");
+        Assert.Equal(0, verify.ExitCode);
+        Assert.Contains("separates folders on Windows only", verify.Stdout);
     }
 
     [Fact]

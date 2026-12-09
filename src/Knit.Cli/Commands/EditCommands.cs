@@ -4,6 +4,7 @@ using Knit.Core.Domain;
 using Knit.Core.Frontmatter;
 using Knit.Core.Ids;
 using Knit.Core.Kb;
+using Knit.Core.Paths;
 using Knit.Cli.Output;
 using Knit.Data;
 using Spectre.Console;
@@ -190,7 +191,7 @@ public static class EditCommands
     {
         var cmd = new Command(
             "edit",
-            "Edit an item. Default (no flags): open in $EDITOR — intended for humans. " +
+            "Edit an item. Default (no flags): open in $VISUAL / $EDITOR (found on PATH, never in the current directory) — intended for humans. " +
             "Use --set-section <name> --value <text> to write a body section non-interactively (for scripts and agents).");
         var idArg = new Argument<string>("id");
         var setSectionOpt = new Option<string?>("--set-section") { Description = $"h2 section name to replace or append (e.g. \"{BodySections.AcceptanceHeading}\", \"{BodySections.PointersHeading}\"). Forbidden: Links, Comments." };
@@ -261,12 +262,21 @@ public static class EditCommands
             var path = ctx.Store.FindItemFile(idValue);
             if (path is null) return Out.Error("item not found", ErrorCode.NotFound, json);
 
-            var editor = Environment.GetEnvironmentVariable("EDITOR")
+            var editor = new[] { "VISUAL", "EDITOR" }
+                .Select(Environment.GetEnvironmentVariable)
+                .FirstOrDefault(v => !string.IsNullOrWhiteSpace(v))
                 ?? (OperatingSystem.IsWindows() ? "notepad" : "vi");
+            var (program, editorArgs) = ExecutableLookup.SplitCommand(editor);
+            var resolved = ExecutableLookup.Find(program);
+            if (resolved is null)
+                return Out.Error($"editor '{program}' not found on PATH (the current directory is never searched)",
+                    ErrorCode.NotFound, json);
 
             try
             {
-                var psi = new ProcessStartInfo(editor, $"\"{path}\"") { UseShellExecute = false };
+                var psi = new ProcessStartInfo(resolved) { UseShellExecute = false };
+                foreach (var a in editorArgs) psi.ArgumentList.Add(a);
+                psi.ArgumentList.Add(path);
                 using var proc = Process.Start(psi);
                 proc?.WaitForExit();
             }

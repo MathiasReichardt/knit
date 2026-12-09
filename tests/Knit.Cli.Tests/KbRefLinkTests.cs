@@ -44,6 +44,22 @@ public class KbRefLinkTests
         }
     }
 
+    // A row spelled as typed would open on NTFS / APFS only; verify flags it.
+    [Fact]
+    public void Link_kbref_stores_the_entry_as_the_files_spell_it()
+    {
+        var (root, id) = BuildItemAndKb();
+        using (root)
+        {
+            var r = root.Run("link", id, "--kb-ref", "doc:Architecture");
+            Assert.Equal(0, r.ExitCode);
+            var content = File.ReadAllText(ItemFixtures.FirstItemFile(root));
+            Assert.Contains("doc:architecture", content);
+            Assert.DoesNotContain("Architecture", content);
+            Assert.Equal(0, root.Run("verify").ExitCode);
+        }
+    }
+
     [Fact]
     public void Link_kbref_is_idempotent_and_updates_note_in_place()
     {
@@ -84,7 +100,7 @@ public class KbRefLinkTests
         {
             var r = root.Run("link", id, "--kb-ref", $"item:{id}", "--json");
             Assert.NotEqual(0, r.ExitCode);
-            Assert.Contains("KB bucket", r.Stderr);
+            Assert.Contains("expects a KB, design or project ref", r.Stderr);
         }
     }
 
@@ -99,6 +115,110 @@ public class KbRefLinkTests
             Assert.Contains("exactly one link kind", r.Stderr);
         }
     }
+
+    // Linux holds `architecture.md` and `Architecture.md` side by side: each
+    // command acts on the entry named, never on its case twin.
+    [Fact]
+    public void Unlink_and_rename_leave_the_case_twin_alone()
+    {
+        if (!OperatingSystem.IsLinux()) return;
+        var (root, id) = BuildItemAndKb();
+        using (root)
+        {
+            var docs = Path.Combine(root.Path, ".knit", "kb", "docs");
+            File.Copy(Path.Combine(docs, "architecture.md"), Path.Combine(docs, "Architecture.md"));
+            Assert.Equal(0, root.Run("link", id, "--kb-ref", "doc:architecture").ExitCode);
+            Assert.Equal(0, root.Run("link", id, "--kb-ref", "doc:Architecture").ExitCode);
+            var itemFile = ItemFixtures.FirstItemFile(root);
+            File.AppendAllText(itemFile, "\nSee [upper](../kb/docs/Architecture.md).\n");
+
+            Assert.Equal(0, root.Run("kb", "rename", "doc:architecture", "layout").ExitCode);
+            var renamed = File.ReadAllText(itemFile);
+            Assert.Contains("doc:layout", renamed);
+            Assert.Contains("doc:Architecture", renamed);
+            Assert.Contains("(../kb/docs/Architecture.md)", renamed);
+
+            Assert.Equal(0, root.Run("unlink", id, "doc:Architecture").ExitCode);
+            var unlinked = File.ReadAllText(itemFile);
+            Assert.Contains("doc:layout", unlinked);
+            Assert.DoesNotContain("doc:Architecture", unlinked);
+        }
+    }
+
+    [Fact]
+    public void A_kbref_row_can_point_at_a_design_or_a_project_doc()
+    {
+        var (root, id) = BuildItemAndKb();
+        using (root)
+        {
+            Assert.Equal(0, root.Run("design", "new", "web-ui", "--title", "Web UI").ExitCode);
+            Assert.Equal(0, root.Run("project", "new", "shop", "--title", "Shop").ExitCode);
+            Assert.Equal(0, root.Run("link", id, "--kb-ref", "design:web-ui").ExitCode);
+            Assert.Equal(0, root.Run("link", id, "--kb-ref", "project:shop").ExitCode);
+
+            var content = File.ReadAllText(ItemFile(root, id));
+            Assert.Contains("[design:web-ui](../designs/web-ui-design.md)", content);
+            Assert.True(content.Contains("[project:shop](../projects/shop/readme.md)"), content);
+            var verify = root.Run("verify");
+            Assert.True(verify.ExitCode == 0, verify.Stdout + verify.Stderr);
+
+            var ctx = root.Run("context", id, "--json");
+            Assert.Equal(0, ctx.ExitCode);
+            Assert.DoesNotContain("file not found", ctx.Stderr);
+            var buckets = JsonDocument.Parse(ctx.Stdout).RootElement.GetProperty("kb_refs").EnumerateArray()
+                .Select(r => r.GetProperty("bucket").GetString()).ToList();
+            Assert.Equal(["design", "project"], buckets);
+
+            Assert.Equal(0, root.Run("unlink", id, "design:web-ui").ExitCode);
+            Assert.DoesNotContain("design:web-ui", File.ReadAllText(ItemFile(root, id)));
+        }
+    }
+
+    [Fact]
+    public void Design_archive_repoints_kbref_rows_and_project_delete_scrubs_them()
+    {
+        var (root, id) = BuildItemAndKb();
+        using (root)
+        {
+            Assert.Equal(0, root.Run("design", "new", "web-ui").ExitCode);
+            Assert.Equal(0, root.Run("project", "new", "shop").ExitCode);
+            Assert.Equal(0, root.Run("link", id, "--kb-ref", "design:web-ui").ExitCode);
+            Assert.Equal(0, root.Run("link", id, "--kb-ref", "project:shop").ExitCode);
+
+            Assert.Equal(0, root.Run("design", "archive", "web-ui").ExitCode);
+            var archived = File.ReadAllText(ItemFile(root, id));
+            Assert.True(archived.Contains("[design:web-ui](../designs/completed/web-ui/web-ui-design.md)"), archived);
+
+            Assert.Equal(0, root.Run("project", "delete", "shop", "--yes", "--scrub-links").ExitCode);
+            Assert.DoesNotContain("project:shop", File.ReadAllText(ItemFile(root, id)));
+            var verify = root.Run("verify");
+            Assert.True(verify.ExitCode == 0, verify.Stdout + verify.Stderr);
+        }
+    }
+
+    [Fact]
+    public void Relink_repoints_a_kbref_row_to_a_design_moved_by_hand()
+    {
+        var (root, id) = BuildItemAndKb();
+        using (root)
+        {
+            Assert.Equal(0, root.Run("design", "new", "web-ui").ExitCode);
+            Assert.Equal(0, root.Run("link", id, "--kb-ref", "design:web-ui").ExitCode);
+            var designs = Path.Combine(root.Path, ".knit", "designs");
+            Directory.CreateDirectory(Path.Combine(designs, "completed", "web-ui"));
+            File.Move(Path.Combine(designs, "web-ui-design.md"), Path.Combine(designs, "completed", "web-ui", "web-ui-design.md"));
+            Assert.NotEqual(0, root.Run("verify").ExitCode);
+
+            Assert.Equal(0, root.Run("relink", "--non-interactive").ExitCode);
+            Assert.Contains("(../designs/completed/web-ui/web-ui-design.md)", File.ReadAllText(ItemFile(root, id)));
+            var verify = root.Run("verify");
+            Assert.True(verify.ExitCode == 0, verify.Stdout + verify.Stderr);
+        }
+    }
+
+    // `project new` adds a project item, so the first item file isn't the task.
+    private static string ItemFile(TempKnitRoot root, string id) =>
+        ItemFixtures.AllItemFiles(root).Single(f => ItemFixtures.EntryName(f).StartsWith(id, StringComparison.Ordinal));
 
     [Fact]
     public void Unlink_removes_kbref_row()

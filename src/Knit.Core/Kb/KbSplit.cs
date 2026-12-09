@@ -1,6 +1,7 @@
 using Knit.Core.DocFolders;
 using Knit.Core.Refs;
 using Knit.Core.Result;
+using Knit.Core.IO;
 
 namespace Knit.Core.Kb;
 
@@ -61,8 +62,9 @@ public static class KbSplit
             return OperationResult<KbSplitResult>.Error(
                 KnitError.NotFound($"unresolved {r}: no file at {fileForm}"));
 
+        SymlinkRefusedException.ThrowIfAny(fileForm, readme);
         Directory.CreateDirectory(folderForm);
-        File.Move(fileForm, readme);
+        NoOverwrite.MoveFile(fileForm, readme);
         var assets = DocAssets.Carry(fileForm, readme);
 
         // The ref text is untouched (`bucket:slug` still resolves) — only the

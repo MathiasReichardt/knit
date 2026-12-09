@@ -52,10 +52,11 @@ const BUTTON =
   'inline-flex h-6 w-6 items-center justify-center rounded text-zinc-600 dark:text-zinc-300 ' +
   'hover:bg-zinc-100 dark:hover:bg-zinc-800 disabled:opacity-40 disabled:hover:bg-transparent'
 
+// A <template> parses inertly: nothing in the markup loads or runs before it is placed.
 function parseSvg(html: string): SVGSVGElement {
-  const holder = document.createElement('div')
+  const holder = document.createElement('template')
   holder.innerHTML = html
-  const svg = holder.querySelector('svg')!
+  const svg = holder.content.querySelector('svg')!
   // A node's link is the badge's job; a click on the node stays a pick.
   unwrapLinks(svg)
   // Block, so the stage is exactly the diagram's height (no inline baseline gap).

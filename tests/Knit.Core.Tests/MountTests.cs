@@ -22,8 +22,19 @@ public sealed class MountTempDir : IDisposable
         return dir;
     }
 
+    /// <summary>A parseable <c>config.local.json</c> goes through the writer, which signs it.</summary>
     public void Write(string fileName, string json)
-        => File.WriteAllText(Path.Combine(KnitDir, fileName), json);
+    {
+        var path = Path.Combine(KnitDir, fileName);
+        if (fileName == ConfigLoader.LocalFileName && TryParse(json) is { } node) ConfigLoader.SaveRawFile(path, node);
+        else File.WriteAllText(path, json);
+    }
+
+    private static System.Text.Json.Nodes.JsonObject? TryParse(string json)
+    {
+        try { return System.Text.Json.Nodes.JsonNode.Parse(json) as System.Text.Json.Nodes.JsonObject; }
+        catch (System.Text.Json.JsonException) { return null; }
+    }
 
     public void Dispose()
     {
@@ -77,13 +88,76 @@ public class MountResolverTests : IDisposable
     }
 
     [Fact]
-    public void Absolute_value_resolves_but_is_not_portable()
+    public void Absolute_value_resolves_from_local_config_but_is_not_portable()
     {
         var target = _t.Sibling("elsewhere");
-        var info = MountResolver.Describe(_t.Root, "docs", target, MountSource.Repo);
+        var info = MountResolver.Describe(_t.Root, "docs", target, MountSource.Local);
 
         Assert.True(info.Resolves);
         Assert.False(info.Portable);
+        Assert.Null(info.Refused);
+    }
+
+    // Warned about on every OS, never refused: the value still resolves as written.
+    [Fact]
+    public void A_backslash_in_the_committed_config_is_not_portable()
+    {
+        var info = MountResolver.Describe(_t.Root, "docs", "..\\company-docs", MountSource.Repo);
+
+        Assert.False(info.Portable);
+        Assert.Null(info.Refused);
+        Assert.Contains("use `/`", MountResolver.OsSpecific("..\\company-docs", MountSource.Repo));
+        // A machine-local value may use the machine's own separator.
+        if (OperatingSystem.IsWindows()) Assert.Null(MountResolver.OsSpecific("C:\\docs", MountSource.Local));
+    }
+
+    [Theory]
+    [InlineData("C:/docs")]
+    [InlineData("//srv/share")]
+    public void A_windows_absolute_path_is_flagged_on_other_oses(string value)
+    {
+        var problem = MountResolver.OsSpecific(value, MountSource.Local);
+        if (OperatingSystem.IsWindows()) Assert.Null(problem);
+        else Assert.Contains("Windows absolute path", problem);
+    }
+
+    // The committed config is repo content and the API serves any mount:
+    // a cloned repo must not be able to mount the user's home.
+    [Theory]
+    [InlineData("~")]
+    [InlineData("~/.ssh")]
+    [InlineData("..")]
+    [InlineData("../..")]
+    [InlineData(".")]
+    [InlineData("//host/share")]
+    public void Committed_layer_refuses_a_path_that_can_reach_beyond_the_checkout_layout(string declared)
+    {
+        var info = MountResolver.Describe(_t.Root, "docs", declared, MountSource.Repo);
+
+        Assert.False(info.Resolves);
+        Assert.Contains("--local", info.Refused);
+    }
+
+    [Fact]
+    public void Committed_layer_refuses_an_absolute_path_and_the_effective_config_drops_it()
+    {
+        var target = _t.Sibling("elsewhere").Replace('\\', '/');
+        _t.Write(ConfigLoader.FileName, $$"""{ "mounts": { "abs": "{{target}}", "rel": "../elsewhere" } }""");
+
+        Assert.NotNull(MountResolver.Describe(_t.Root, "abs", target, MountSource.Repo).Refused);
+        var effective = ConfigLoader.Load(_t.KnitDir);
+        Assert.False(MountResolver.TryResolveDir(_t.Root, effective, "abs", out _, out _));
+        Assert.True(MountResolver.TryResolveDir(_t.Root, effective, "rel", out _, out _));
+    }
+
+    [Fact]
+    public void Local_layer_may_declare_what_the_committed_one_may_not()
+    {
+        _t.Write(ConfigLoader.LocalFileName, """{ "mounts": { "up": ".." } }""");
+
+        var effective = ConfigLoader.Load(_t.KnitDir);
+        Assert.True(MountResolver.TryResolveDir(_t.Root, effective, "up", out var dir, out _));
+        Assert.Equal(Path.GetDirectoryName(_t.Root), dir);
     }
 
     [Fact]

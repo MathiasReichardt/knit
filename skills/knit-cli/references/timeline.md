@@ -1,9 +1,8 @@
 # Timeline
 
 `knit timeline` is the "what's due — and what's blocking it" lens: an
-agenda of dated items grouped by day (short windows) or week, each line
-carrying id, title, priority glyph, effort, assignee, and due proximity
-(`⚠ due in 2d` / `⚠ 3d overdue`, window = `due_soon_days`).
+agenda of dated items grouped by day (short windows) or week, flagging
+due proximity within `due_soon_days`.
 
 ```bash
 knit timeline                          # next month, overdue included
@@ -39,20 +38,16 @@ knit timeline --from 2026-07-01 --to 2026-09-30   # explicit window
 - `--project <slug>` narrows to items **in a project's tree** — the doc-folder
   slug, containment (nearest project-type ancestor points at the folder), not a
   link. Distinct from `--milestone` (a link). Unknown slug errors.
-- **Node context fields (`--json`).** Every node carries a `parent_path`
-  — ancestor titles coarsest-first (`A ▸ B`) — and its folded descendants
-  as `rolled_up` **objects** (`id`, `title`, `type`, `due`), so a rollup
-  anchor's hidden work stays visible without re-querying.
+- **Rollup anchors carry their folded descendants in `--json`**
+  (`rolled_up`), so hidden work stays visible without re-querying.
 - **Dated milestones ride along.** Undated ones have no axis position and
   never appear. In the agenda a milestone leads its own date group as
   `◆ <project>/<slug> <title>`, with `⚠ target passed` when an unreached
   target is behind us and an `N open` count of the items still in
   it (own link or inherited). `dropped` milestones are hidden unless `--include-done` (they are
   the roadmap's `dismissed`). Both `--milestone` and `--project` narrow
-  the overlay. `--json` carries the same set as a top-level `milestones`
-  array (`project`, `slug`, `title`, `target`, `state`) — **unclipped by
-  the window**, unlike the agenda, because the SPA sizes its own axis
-  from it.
+  the overlay. `--json`'s top-level `milestones` array is **not clipped
+  to the window**, unlike the agenda.
 - **Window is future-focused**: `--range week|month|3m|year|all`
   (default month) starting today — extended back automatically when
   items are overdue, or a `planned` milestone's target has passed.
@@ -70,14 +65,12 @@ knit timeline --from 2026-07-01 --to 2026-09-30   # explicit window
   item rolls into its **chain root** (topmost ancestor) rather than
   surfacing as a scattered leaf; only a **parentless** item shows at its
   own level (so a coarse view stays coarse, and nothing vanishes). A shown
-  container with no due of its own still **spans its subtree** — it renders
-  as a bracket over its children instead of a broken date-less bar.
+  container with no due of its own still **spans its subtree**.
 - `--hide-disconnected` drops chain roots too fine for `--depth` — items
   whose parent chain never reaches the shown rank (shown by default). A
   clean "real `<rank>` only" view; no effect at `--depth all`. Render
   filter (a hidden at-risk blocker still ghosts back).
-- `--hide-todos` drops `todo`-typed items (shown by default here — the
-  timeline is deadline triage, unlike the dev view's default-hide). It's
+- `--hide-todos` drops `todo`-typed items (shown by default). It's
   a render filter, not a graph filter: a hidden todo blocking dated work
   still resurfaces as a `ghost: true` at-risk blocker.
 - `--json` emits the full schedule graph (`nodes` + blocker `edges` +

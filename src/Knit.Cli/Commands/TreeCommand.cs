@@ -25,7 +25,7 @@ public static class TreeCommand
         var assigneeOpt = new Option<string?>("--assignee") { Description = "Filter by assignee (ancestor-context rule)." };
         var mineOpt = new Option<bool>("--mine") { Description = "Only items assigned to me (ancestor-context rule)." };
         var flatOpt = new Option<bool>("--flat") { Description = "Drop non-matching ancestors and promote matches up (today's CLI behaviour). Useful for piping into grep/awk where ANSI dim is stripped." };
-        var blockedOpt = new Option<bool>("--blocked") { Description = "Only items carrying the `blocked` flag (what `knit block` sets); a Blocked-by link row alone doesn't count. Blocked items are marked ⊘ in every tree (ancestor-context rule)." };
+        var blockedOpt = new Option<bool>("--blocked") { Description = "Only blocked items: a `blocked:` reason or a `Blocked by` link row (both set by `knit block`). Blocked items are marked ⊘ in every tree (ancestor-context rule)." };
         var overdueOpt = new Option<bool>("--overdue") { Description = "Only open items whose due date is in the past (ancestor-context rule)." };
         var dueBeforeOpt = new Option<string?>("--due-before") { Description = "Only items due strictly before this date (YYYY-MM-DD). A raw date window — unlike --overdue it keeps done/dismissed items, so add --open for live work only." };
         var dueAfterOpt = new Option<string?>("--due-after") { Description = "Only items due strictly after this date (YYYY-MM-DD). A raw date window — unlike --overdue it keeps done/dismissed items, so add --open for live work only." };

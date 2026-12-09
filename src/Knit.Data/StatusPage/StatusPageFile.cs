@@ -33,6 +33,8 @@ public static class StatusPageFile
     public static (string? Path, string? Error) Resolve(string root, string path)
     {
         if (string.IsNullOrWhiteSpace(path)) return (null, "the report path is empty");
+        if (!OperatingSystem.IsWindows() && PathSegments.HasDriveLetter(path.Trim()))
+            return (null, $"'{path}' is a Windows drive path — give a path relative to the repo");
         var repo = Path.GetFullPath(root);
         var full = Path.GetFullPath(Path.Combine(repo, path.Trim()));
         if (!PathContainment.IsContained(repo, full) || RepoDiscovery.SamePath(repo, full))

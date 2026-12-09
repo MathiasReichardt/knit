@@ -2,9 +2,8 @@
 
 An optional `slate:` frontmatter field naming a **slate** — a loose,
 named selection of what to work on next (deliberately not a sprint: no
-time-box, no ceremony). The registry is `.knit/slates.md`, a markdown
-table where **row order is the display order**; it's created lazily by
-the first `knit slate add`.
+time-box, no ceremony). **Registry order is the display order**
+(`knit slate move`).
 
 ```bash
 knit slate add q1-push --status active   # add (status: planned|active|archived)

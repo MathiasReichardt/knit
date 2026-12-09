@@ -62,7 +62,8 @@ public class WebApiOptionsTests : IDisposable
     [Fact]
     public void A_redirected_worktree_shows_the_target_and_where_it_came_from()
     {
-        File.WriteAllText(Path.Combine(_feat, ".knit", "config.local.json"), $$"""{ "knit_root": {{System.Text.Json.JsonSerializer.Serialize(_main)}} }""");
+        Knit.Core.Config.ConfigLoader.SaveRawFile(Path.Combine(_feat, ".knit", "config.local.json"),
+            new System.Text.Json.Nodes.JsonObject { [RepoDiscovery.KnitRootKey] = _main });
 
         var o = WebApiOptions.ForRoot(RepoDiscovery.ResolveDetailed(_feat));
 

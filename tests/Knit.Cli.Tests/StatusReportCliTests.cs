@@ -152,6 +152,22 @@ public partial class StatusReportCliTests
         Assert.False(File.Exists(Path.GetFullPath(Path.Combine(root.Path, "..", "x.md"))));
     }
 
+    // `Q:/x` is rooted on Windows only; on Linux it became a `Q:` folder in the repo.
+    // An unlikely drive, so a regression can't write to a dev machine's C:\.
+    [Fact]
+    public void A_drive_letter_report_path_is_refused_on_every_os()
+    {
+        using var root = Init();
+        Assert.Equal(2, root.Run("config", "set", "status_report.path", "Q:/x.md").ExitCode);
+
+        var config = Path.Combine(root.Path, ".knit", "config.json");
+        var node = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(config))!.AsObject();
+        node["status_report.path"] = "Q:/x.md";
+        File.WriteAllText(config, node.ToJsonString());
+        Assert.Equal(2, root.Run("status", "report").ExitCode);
+        if (!OperatingSystem.IsWindows()) Assert.False(Directory.Exists(Path.Combine(root.Path, "Q:")));
+    }
+
     [Fact]
     public void An_archived_design_is_hidden()
     {

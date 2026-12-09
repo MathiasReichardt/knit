@@ -10,6 +10,7 @@ import { followLink } from '../lib/linkCheck'
 import { milestoneRefFromPath } from '../lib/milestoneRef'
 import { EditLinkDialog } from './EditLinkDialog'
 import { RowLink } from './RowLink'
+import { useItemReadOnly } from '../lib/itemReadOnly'
 
 interface Props {
   item: Item
@@ -74,6 +75,7 @@ function LinkRowView({
   const [confirming, setConfirming] = useState(false)
   const [editing, setEditing] = useState(false)
   const [busy, setBusy] = useState(false)
+  const readOnly = useItemReadOnly()
 
   const wireRel = REL_WIRE[link.rel]
   // Delete target per rel: KB ref by its ref text, milestone by its qualified
@@ -186,7 +188,7 @@ function LinkRowView({
             </button>
           </span>
         ) : (
-          wireRel && (
+          wireRel && !readOnly && (
             <span className="inline-flex items-center gap-0.5">
               <button
                 type="button"

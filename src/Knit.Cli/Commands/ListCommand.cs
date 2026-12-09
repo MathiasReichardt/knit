@@ -22,7 +22,7 @@ public static class ListCommand
         var mineOpt = new Option<bool>("--mine") { Description = "Only items assigned to me" };
         var underOpt = new Option<string?>("--under") { Description = "Scope to the subtree rooted at this item id (or unique prefix); includes the item itself and all transitive descendants" };
         var readyOpt = new Option<bool>("--ready") { Description = "Only items ready to work on (any open state, no `blocked` flag); same predicate as `knit ready`. Pair with `--under <epic>` to see what's actionable in one branch — finish the current branch before starting a new group." };
-        var blockedOpt = new Option<bool>("--blocked") { Description = "Only items carrying the `blocked` flag (what `knit block` sets); a Blocked-by link row alone doesn't count. The state column marks them with ⊘ — run `knit show <id>` for the reason." };
+        var blockedOpt = new Option<bool>("--blocked") { Description = "Only blocked items: a `blocked:` reason or a `Blocked by` link row (both set by `knit block`). The state column marks them with ⊘ — run `knit show <id>` for the reason." };
         var overdueOpt = new Option<bool>("--overdue") { Description = "Only open items whose due date is in the past." };
         var dueBeforeOpt = new Option<string?>("--due-before") { Description = "Only items due strictly before this date (YYYY-MM-DD). A raw date window — unlike --overdue it keeps done/dismissed items, so add --open for live work only." };
         var dueAfterOpt = new Option<string?>("--due-after") { Description = "Only items due strictly after this date (YYYY-MM-DD). A raw date window — unlike --overdue it keeps done/dismissed items, so add --open for live work only." };

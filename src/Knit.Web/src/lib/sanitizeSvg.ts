@@ -23,6 +23,6 @@ export function sanitizeSvg(text: string): SVGSVGElement | null {
     FORBID_TAGS: ['style', 'foreignObject', 'script'],
     RETURN_DOM_FRAGMENT: true,
   })
-  const svg = clean.querySelector('svg')
+  const svg = clean?.querySelector('svg')
   return svg instanceof SVGSVGElement ? svg : null
 }

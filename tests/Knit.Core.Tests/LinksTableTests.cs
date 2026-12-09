@@ -33,6 +33,19 @@ public class LinksTableTests
     }
 
     [Fact]
+    public void A_backslash_target_reads_as_slashes_but_parses_as_written_for_repair()
+    {
+        var body =
+            "## Links\n\n| Rel | Target | Notes |\n|---|---|---|\n" +
+            "| KB ref | [doc:security](..\\kb\\docs\\security.md) | |\n" +
+            "| Branch | feature\\x | |\n";
+        var rows = LinksTable.Parse(body);
+        Assert.Equal("../kb/docs/security.md", rows[0].TargetPath);
+        Assert.Equal("feature\\x", rows[1].TargetText);
+        Assert.Equal(@"..\kb\docs\security.md",LinksTable.ParseAsWritten(body)[0].TargetPath);
+    }
+
+    [Fact]
     public void Vocabulary_is_case_insensitive_on_parse()
     {
         var body =

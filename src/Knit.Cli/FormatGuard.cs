@@ -23,7 +23,7 @@ public static class FormatGuard
         if (args.Contains("--help") || args.Contains("-h")) return null;
         // `knit root` neither: it is the diagnostic and the escape for a
         // redirect, so it must run whatever the target turns out to be.
-        if (parse.CommandResult.Command.Name is "version" or "root") return null;
+        if (parse.CommandResult.Command.Name is "version" or "root" or "trust") return null;
 
         var root = RepoDiscovery.Resolve(Directory.GetCurrentDirectory(), parse.GetValue(GlobalOptions.Root));
         if (root is null) return null;

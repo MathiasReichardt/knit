@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using Knit.Core.Config;
 using Knit.Core.Discovery;
+using Knit.Core.DocFolders;
 using Knit.Core.Frontmatter;
 using Knit.Core.IO;
 using Knit.Core.Ids;
@@ -141,7 +142,7 @@ public static class KbEndpoints
             if (File.Exists(store.ResolveWritePath(r!)))
                 return Problem(409, "exists", $"{r} already exists");
 
-            var path = store.Write(r!, fm!, templateBody!);
+            var path = store.Create(r!, fm!, templateBody!);
             new KbIndexer(store).RebuildBucketAndMaster(bucket);
             var read = store.ReadPath(path)!.Value;
             req.HttpContext.Response.Headers.ETag = Etag.OfFile(path);
@@ -343,7 +344,7 @@ public static class KbEndpoints
                     var p = Ref.Parse(s);
                     return p.IsError ? null! : p.GetValueOrThrow();
                 }
-                return new Ref(Bucket.Adr, s);
+                return PathSegments.IsRelPath(s) ? new Ref(Bucket.Adr, s) : null!;
             }
             var newRefIn = ParseAdr(body.NewRef);
             var oldRefIn = ParseAdr(body.OldRef);
@@ -434,11 +435,23 @@ public static class KbEndpoints
             err = Problem(400, "invalid_bucket", $"unknown KB bucket '{bucket}'");
             return false;
         }
+        if (!PathSegments.IsRelPath(slug))
+        {
+            err = Problem(400, "invalid_slug", $"invalid KB slug '{slug}'");
+            return false;
+        }
         r = new Ref(b, slug);
         var resolved = RefResolver.Resolve(r, options.RootPath).GetValueOrThrow();
         if (!resolved.Exists)
         {
             err = Problem(404, "not_found", $"unresolved ref {r}");
+            return false;
+        }
+        // A link committed under .knit/ would redirect the read / write outside the repo.
+        var knitDir = Path.GetFullPath(RepoDiscovery.KnitDir(options.RootPath));
+        if (PathContainment.HasSymlinkBelow(knitDir, Path.GetFullPath(resolved.Path)))
+        {
+            err = Problem(400, "invalid_path", $"{r} resolves through a symlink");
             return false;
         }
         path = resolved.Path;
@@ -451,13 +464,13 @@ public static class KbEndpoints
         if (!Directory.Exists(root)) return [];
         var nodes = new List<KbTreeNodeDto>();
 
-        foreach (var dir in Directory.EnumerateDirectories(root).OrderBy(p => p, StringComparer.OrdinalIgnoreCase))
+        foreach (var dir in KnitDirectory.EnumerateDirectories(root).OrderBy(p => p, StringComparer.OrdinalIgnoreCase))
         {
             var name = Path.GetFileName(dir);
             var rel = Path.GetRelativePath(kbDir, dir).Replace('\\', '/');
 
             // grow-to-folder form: `<slug>/readme.md` represents an entry, not a folder.
-            var readme = Path.Combine(dir, "readme.md");
+            var readme = DocFolder.ReadmeIn(dir);
             if (File.Exists(readme) && TryRefFromPath(kbDir, readme, out var entryRef))
             {
                 var entryFm = store.ReadPath(readme)?.Frontmatter ?? new Dictionary<string, object?>();
@@ -494,7 +507,7 @@ public static class KbEndpoints
                 Children: BuildTree(dir, kbDir, store)));
         }
 
-        foreach (var file in Directory.EnumerateFiles(root, "*.md").OrderBy(p => p, StringComparer.OrdinalIgnoreCase))
+        foreach (var file in KnitDirectory.EnumerateFiles(root, "*.md").OrderBy(p => p, StringComparer.OrdinalIgnoreCase))
         {
             var name = Path.GetFileName(file);
             // Skip generated index files at any level — they're TOCs, not entries.

@@ -89,7 +89,7 @@ export function bodyRef(ref: string, title?: string): string {
   return title ? `\`${ref}\` "${title}"` : `\`${ref}\``
 }
 
-const KB_ROOT = '.knit/kb'
+export const KB_ROOT = '.knit/kb'
 const DESIGNS_ROOT = '.knit/designs'
 const ITEMS_ROOT = '.knit/items'
 const PROJECTS_ROOT = '.knit/projects'

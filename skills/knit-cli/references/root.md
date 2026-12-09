@@ -18,11 +18,7 @@ never follow a `knit_root`.
   the project you are in; stdout and `--json` payloads are unaffected. A
   working `knit root` redirect is the exception: set on purpose, so quiet unless
   `--verbose`.
-- **A set-but-unresolvable override errors as itself** — "`KNIT_ROOT` points at
-  X, which is not a knit repo … the walk was not attempted" — never as "no
-  repo". No fallback to the walk: an override is a declaration.
-- **Not found** names the directory the search started from and the boundary it
-  stopped at, so "it looked in the wrong place" is readable from the error.
+- **A set-but-bad `--root` / `KNIT_ROOT` errors**; it never falls back to the walk.
 
 ## `knit root` — redirect a checkout's knit state
 
@@ -33,9 +29,7 @@ against.
 
 - **Flags are the primary surface** (agents cannot answer the interview bare
   `knit root` offers on a terminal):
-  - `knit root` — effective root, origin, checkout; `--json` has
-    `root` / `origin` (`walk` | `local` | `redirect` | `explicit` |
-    `environment`) / `checkout` / `failure`.
+  - `knit root` — effective root, where it came from, checkout.
   - `knit root <path>` — point at another knit repo.
   - `knit root --worktree` — point at the main checkout (from the `.git` file).
     A worktree left unset while main has a `.knit/` gets a stderr note on every

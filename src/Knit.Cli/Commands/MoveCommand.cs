@@ -48,7 +48,8 @@ public static class MoveCommand
             var newFile = Path.Combine(ctx.Store.ItemsDir, $"{newEntry}.md");
             if (File.Exists(newFile))
                 return Out.Error($"target file already exists: {newFile}", ErrorCode.Conflict, json);
-            File.Move(currentFile, newFile);
+            SymlinkRefusedException.ThrowIfAny(currentFile, newFile);
+            NoOverwrite.MoveFile(currentFile, newFile);
 
             ctx.Refresh();
 

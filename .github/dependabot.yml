@@ -22,6 +22,15 @@ updates:
       nuget:
         patterns: ["*"]
         update-types: [minor, patch] # a major comes as its own PR
+    ignore:
+      # Framework-aligned (System.CommandLine included): their major moves with the
+      # target framework or is a planned migration, never a lone bump.
+      - dependency-name: "System.*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "Microsoft.Extensions.*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "Microsoft.AspNetCore.*"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: npm
     directory: /src/Knit.Web

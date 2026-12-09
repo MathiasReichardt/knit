@@ -93,7 +93,7 @@ public sealed partial record StatusPageInput(
             var title = NumberPrefix().Replace(adr.Title, "");
             result.Add(new StatusPageAdr(label, title.Length == 0 ? r.Slug : title, adr.Date, adr.Status, path));
         }
-        result.Sort((a, b) => string.CompareOrdinal(a.Label, b.Label));
+        result.Sort((a, b) => string.CompareOrdinal(a.Label, b.Label) is var c and not 0 ? c : string.CompareOrdinal(a.Path, b.Path));
         return result;
     }
 

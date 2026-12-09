@@ -17,6 +17,14 @@ Minimal hand-rolled reader/writer behind `IFrontmatterSerializer`; lenient on re
   rejected or stripped of fields a newer version added.
 - **Rejected:** VYaml (AOT-first, yet its dynamic path breaks under AOT).
 
+### A hand-edited value Knit can't read refuses the write; reads stay lenient
+A non-UTF-8 file refuses every read; a known key whose value doesn't parse (`due: 20.11.2026`) reads as its default
+but refuses every write to the item. `knit verify` names both.
+- **Why:** a lenient read written back replaces the value with U+FFFD or the default — irreversible and silent.
+  Refusing keeps the user's bytes and names the line to fix.
+- **Rejected:** carrying the raw value through and re-emitting it on write (every typed field needs a raw twin, and a
+  user setting the default can't be told apart from "unchanged"); decoding legacy code pages (guesswork).
+
 ### An item's file name is fixed at creation; a retitle never moves the file
 `set title=` / `edit` / web PATCH keep `<id>-<slug>.md`; `knit move` is the only rename and rewrites incoming links.
 - **Why:** Targets are paths that verify and plain markdown viewers follow; re-deriving the slug on write broke
@@ -47,6 +55,30 @@ authoritative; frontmatter `parent` is a derived convenience kept in sync on eve
 ### Path links only in the Links table; prose uses typed refs
 In body text a reference is `` `adr:…` `` / `` `item:<full-id>` ``; `knit verify` checks both forms.
 - **Why:** prose paths rot silently on every move; typed refs resolve by identity and are mechanically checkable.
+
+### Links and refs match the files' letter case exactly, on every OS
+A link, image or source `path:` that only resolves by case folding is missing in `knit verify`; a ref is `case_mismatch`.
+Writers (`link --kb-ref` / `--milestone`, `set design=` / `project=`, milestone rename / move, `knit url`) store the
+files' spelling, not the typed one; rewrites and `unlink` match a target path exactly, so `Foo/` and `foo/` stay apart.
+- **Why:** Windows and macOS open `API.md` as `api.md`, Linux and the forge don't — a link that verifies on one OS
+  and breaks on another is exactly what verify exists to catch, and a repo is read on all of them.
+- **Rejected:** following each OS's own case rule (verify green on Windows, links broken on Linux); refusing a
+  mis-cased ref on write (the file is unambiguous, so the typo costs the user a retry for nothing).
+
+### A rename that changes only letter case is refused, pointing to `git mv`
+`kb rename` and `project doc rename` refuse it with the `git mv` to run, then `knit relink` respells the refs.
+- **Why:** git on Windows and macOS (`core.ignorecase`) doesn't see a case-only rename made on disk, while the
+  rewritten refs are committed — a Linux checkout keeps the old name and every ref to it breaks. Knit doesn't run git.
+- **Rejected:** a two-step move through a temporary name plus a warning (one command, but the warning is easy to
+  miss and the breakage lands on teammates).
+
+### Path compares ignore case on Windows and macOS
+Containment checks (`.knit/` refusals, mount coverage, repo root) compare names case-insensitively on Windows and
+macOS, ordinally on Linux.
+- **Why:** NTFS and APFS fold case by default; an ordinal compare let `.KNIT/x.md` past the "not inside `.knit/`"
+  refusal on macOS.
+- **Rejected:** probing each volume's case rule (a file-system call per compare for the rare case-sensitive APFS
+  volume, which then only gets a looser containment check).
 
 ### `format_version` stamps the on-disk contract; stamp + guard, no migration engine
 An integer in `.knit/config.json` (missing = `1`), `1` for the whole M-series. A newer repo version makes the CLI
@@ -100,6 +132,17 @@ User level is the OS config dir (`KNIT_CONFIG_HOME` overrides); user `convention
 - **Rejected:** beside the binary (unwritable, replaced on update, shared across users); the cache dir (disposable);
   a global `config.local.json` (meaningless).
 
+### `config.local.json` applies only when this machine signed it
+Knit signs what it writes (HMAC, key in the user config dir); an unsigned or changed file applies nothing and refuses
+every command and every write until `knit trust` (terminal only, shows the keys, asks) or deletion. `knit web` answers
+403 while one is present, except `/api/root` (names it for the SPA's banner on every view) and the event stream.
+- **Why:** a file's place in the tree proves nothing — a clone, an archive and a sync all deliver it, and it can
+  redirect the root to a network share (Windows signs in as the user), mount the home folder, or set the identity.
+- **Rejected:** a VCS tracking check (git-bound, blind to archives, and git in an untrusted checkout can run
+  `core.fsmonitor`); keeping it in a per-user store keyed by path (invisible, breaks on move); refusing network roots
+  (overturns the share setup below); signing on write to an unsigned file (signs keys nobody reviewed); `--yes` or a
+  trust button in the SPA (an agent or the unauthenticated API could sign).
+
 ### `KnitConfig` is a positional record with ctor defaults; layers merge as raw JSON, never as the record
 New keys are constructor parameters with defaults; `ConfigLoader` overlays `JsonObject`s; writers use `ReadRawLayer`/`SaveRawLayer`.
 - **Why:** property initializers don't survive source-gen deserialization (absent `due_soon_days` read as `0`).
@@ -118,9 +161,11 @@ unexpected root is announced on stderr, not refused.
 - **Rejected:** `items/` as a second sentinel; refusing `$HOME` / create (non-git repos are supported — false positives).
 
 ### Mounts are named, read-only; sources store `mount:` + a mount-relative `path:`
-Mount paths are committed repo-relative; the mount is found lexically at write time, ambiguity is an error.
+Mount paths are committed repo-relative; the mount is found lexically at write time, ambiguity is an error. The
+committed layer refuses an absolute, `~`, network or repo-containing path; those come from local or user config only.
 - **Why:** external repos have their own history and the unauthenticated API must not be a write vector; mount-relative
-  storage makes a repoint one config change. Unlike `knit_root`, a mount follows the project's checkout layout.
+  storage makes a repoint one config change. Unlike `knit_root`, a mount follows the project's checkout layout. The API
+  serves files inside any mount, so a cloned repo must not be able to declare one over the user's home.
 - **Rejected:** literal `../` paths (repoint = rewrite all); covering mount detected at read time (ambient
   authorization, ambiguous on overlap); a prefixed `docs:path` string.
 
@@ -209,6 +254,13 @@ State mutators append nothing to `## Comments`.
 ### A link's note lives on the referencing side, in the Links row
 - **Why:** relevance is per-link context the target can't know — two items cite the same ADR for different reasons.
 - **Rejected:** note on the target file; note as an item comment (loses its binding on rename).
+
+### A `KB ref` row may target a design or a project doc, not only a KB entry
+`link --kb-ref design:<slug>` / `project:<slug>` writes the same row; `design archive` repoints it, `project delete
+--scrub-links` strips it.
+- **Why:** designs and projects are already ref targets everywhere else (prose, `design:` / `project:` fields, ADR
+  `origin:`); a Links row is the one place an item records what it depends on, so it takes them too.
+- **Rejected:** a separate rel per target kind (same row, same handling, more surface).
 
 ### `agent_skills` and KB refs are set per item and unioned up the parent chain
 `knit context` merges them from every ancestor; set once on the feature / epic, tasks inherit.
@@ -487,12 +539,21 @@ WebApi owns its DTOs (camelCase, `ApiJsonContext`); the CLI keeps `JsonItem` / `
 Watcher on `.knit/` coalesces a 200 ms burst into one `created|changed|deleted` per `(kind, id)`; editor temp-then-rename
 is reported as one `changed`. SSE frames (resource, activity, heartbeat) go through one write gate.
 - **Why:** SSE is exactly the one-way "refetch" shape and AOT-trivial; per-resource keys stop a `git checkout` from refetching everything.
-- **Rejected:** WebSockets — two-way overkill; polling — only the `--no-watch` fallback; one coarse "changed" event — refetch storms.
+- **Rejected:** WebSockets — two-way overkill; polling — a second change source to keep in step; one coarse "changed" event — refetch storms.
 
 ### A missed event is never silent: resync, not replay
 `FileWatcher.Error` (buffer overflow) emits `resync` and drops the item cache; every SSE reopen invalidates all event-driven queries.
 - **Why:** data is local, so a full refetch is cheap and always correct; overflow on bursts is real.
 - **Rejected:** event ids + `Last-Event-ID` replay — state to keep for no gain.
+
+### A lost watch is started again; a watch that can't see every writer says so
+A watch on `.knit/` that fails (folder deleted, share dropped) or never started is retried with backoff (1 s → 30 s) and
+resyncs once back. On a network or VM-shared volume (NFS, SMB, WSL 9P) the server logs it and the SPA shows a dismissible
+banner; `/api/health` carries `liveUpdates` (`on` / `off` / `unreliable` / `unavailable`).
+- **Why:** reads stay correct without the watch, so the only failure is a view that silently stops following edits —
+  naming it is enough; inotify / FSEvents never see another machine's writes to a share.
+- **Rejected:** a polling fallback on remote volumes — a second change source for a rare setup; documentation only —
+  still silent at runtime.
 
 ### Only a visible SPA tab holds an SSE stream
 Close `EventSource` when hidden, reopen + resync when shown.
@@ -533,11 +594,19 @@ all-or-nothing. `rank` is not patchable.
 
 ### Cross-site writes: foreign `Origin` refused, and every write must be `application/json`
 `RequestOriginGuard`: a write (not GET / HEAD / OPTIONS) with a foreign `Origin` gets 403; one without
-`Content-Type: application/json` gets 415, bodyless ones included. A loopback bind also refuses a non-loopback `Host`.
+`Content-Type: application/json` gets 415, bodyless ones included.
 - **Why:** the `Origin` check alone trusts the browser to send it; a JSON content type forces a CORS preflight the API
   never grants, so no page can fire the write. Endpoints parse `req.Body` themselves, so a `text/plain` POST would land.
 - **Rejected:** a custom header (same effect, less conventional for curl users); `Sec-Fetch-Site` (also a browser signal);
   a CSRF token (needs a session the API doesn't have).
+
+### `Host` must be loopback, an IP literal on a wide bind, or a name passed with `--allowed-host`
+Every bind answers `localhost`, loopback IPs and `--allowed-host` names; `--host` adds any IP literal. Anything else: 403.
+- **Why:** a DNS-rebinding page sends its own domain as `Host`, then passes the `Origin` and content-type checks as
+  same-origin; a wildcard bind covers loopback, so any site the user visits could do it. An IP-literal page has no name to
+  rebind. Same rule as Vite / webpack-dev-server `allowedHosts`.
+- **Rejected:** no check on a wide bind (rebinding from any visited site); only naming rebinding in the warning (leaves
+  the hole); allowlisting the machine's interface IPs and host name (enumeration per OS, misses container port mapping).
 
 ### The SPA never writes config, mounts or identity — it shows the CLI command to copy (except `repo_name`)
 `/api/config` and `/api/mounts` are read-only (only `repo_name` renames in place, refused while `config.local.json` sets it); `identity_drift` repair is a copy-command. The user-scope conventions file is
@@ -545,11 +614,27 @@ writable only when bound to loopback.
 - **Why:** committed vs local vs global layer is a decision a form can't make; an unauthenticated UI must not rewrite machine-wide
   or identity state, and on a wider bind the browser user may not be the machine's user.
 
-### Path containment rejects any symlink below the root, not just the final target
-`PathContainment.HasSymlinkBelow` checks every segment.
-- **Why:** a cloned repo can plant a junction mid-path.
-- **Rejected:** `ResolveLinkTarget` on the final target only — missed intermediate symlinks.
+### Nothing under `.knit/` is read, written, deleted or listed through a symlink
+Every segment from `.knit` itself down is checked: `AtomicFile` refuses a read or write, deletes and moves refuse,
+listings skip the link and don't descend, `knit verify` names each link. Folders above `.knit` are not judged.
+- **Why:** a cloned repo can commit a link at `.knit`, `.knit/kb` or mid-path; a lexical containment check passes while the
+  delete, the template read or the listing lands outside the repo. One choke point beats a guard per caller.
+- **Rejected:** `ResolveLinkTarget` on the final target only — missed intermediate links; checking only below the
+  caller's root (`kb/`, `projects/`) — the root itself can be the link; supporting links under `.knit/` — no workflow needs one.
 - Re-audit if `knit web` ever binds non-loopback by default.
+
+### No program is started by a bare name
+The browser and the editor are resolved to a full path first: `PATH` entries only, never the working directory or a
+relative entry; Windows opens the URL through the shell, macOS uses `/usr/bin/open`.
+- **Why:** `Process.Start` with a bare name searches the working directory first — the repo, when Knit runs in a clone.
+- **Rejected:** documenting it as a limitation — cloning and running `knit web` is the normal flow.
+
+### A network path from repo content is never probed
+`\\host\share`, `//host/share` and device paths in link targets, project slugs and committed mounts count as missing or
+unresolved without a file call; a mount on a share works from `config.local.json` or the user-level config.
+- **Why:** on Windows any file call on a UNC path signs in to that host with the user's NTLM credentials.
+- **Rejected:** refusing network mounts everywhere — a team share declared by the user is a real setup; refusing a
+  network `knit_root` — it is user-local config, and redirecting to a share is what it is for.
 
 ### Files outside `.knit/` are view-only; deletes go by ref only
 `/api/file` is read-only, 2 MiB cap, NUL-byte sniff on the first 8 KiB. KB delete removes only the entry's own folder inside
@@ -559,6 +644,9 @@ writable only when bound to loopback.
 ### Raw bytes only for an allow-listed set of types; SVG is never served raw
 `/api/raw`: png/jpg/gif/webp/avif/pdf, fixed content type, `nosniff`. SVG goes through `/api/file` → DOMPurify → inline.
 - **Why:** repo files come from whoever pushed; sniffed HTML or raw SVG would run script in the origin of the mutating API.
+- PDFs are served inline: the browser's built-in viewer runs in its own context, so the PDF's scripts don't get the API
+  origin; SECURITY.md names the viewer as the boundary. **Rejected:** `attachment` (no in-browser view for a viewer-bug
+  risk); `CSP: sandbox` (some browsers then refuse to render the PDF; untested).
 
 ## Search
 
@@ -592,7 +680,8 @@ Latin-1 map.
 
 ### Stay on mermaid 11; 12 is parked
 - **Why:** 12 hard-depends on `elkjs` (EPL-2.0, ~1.5 MB) for a layout Knit would switch off; 11 gets backported security fixes.
-  Revisit on an unbackported advisory or once ELK is optional.
+  The move to 12 is planned ([planned.md > Mermaid 12](planned.md#mermaid-12)); until then a low advisory fixed only
+  in 12 is dismissed as tolerable, a high one moves the plan up.
 
 ### A glyph only where it encodes a value; a scalar default gets none
 `normal` priority shows no glyph; static fields (assignee, effort, dates) carry no icon; item types always show their type icon.

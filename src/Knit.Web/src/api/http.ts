@@ -23,6 +23,11 @@ export class ApiError extends Error {
   }
 }
 
+/** The server refuses every call while an unsigned config.local.json sits in the repo. */
+export function isConfigUnsigned(err: unknown): boolean {
+  return err instanceof ApiError && err.problem?.code === 'config_unsigned'
+}
+
 export async function parseProblem(r: Response): Promise<ProblemDetails | null> {
   try {
     const text = await r.text()

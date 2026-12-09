@@ -108,6 +108,34 @@ public class AgentsPointerTests
     }
 
     [Fact]
+    public void A_utf8_bom_survives_the_rewrite()
+    {
+        using var root = new TempKnitRoot();
+        File.WriteAllText(Agents(root), "# Rules\n", new System.Text.UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
+
+        Assert.Equal(0, root.Run([.. Init, "--agents-file", "project"]).ExitCode);
+
+        var bytes = File.ReadAllBytes(Agents(root));
+        Assert.Equal([0xEF, 0xBB, 0xBF, (byte)'#'], bytes[..4]);
+        Assert.Contains(".knit/items/", File.ReadAllText(Agents(root)));
+    }
+
+    [Fact]
+    public void A_utf16_file_is_left_alone_and_the_section_printed_to_add_by_hand()
+    {
+        using var root = new TempKnitRoot();
+        File.WriteAllText(Agents(root), "# Rules\n", System.Text.Encoding.Unicode);
+        var before = File.ReadAllBytes(Agents(root));
+
+        var r = root.Run([.. Init, "--agents-file", "project"]);
+
+        Assert.Equal(0, r.ExitCode);
+        Assert.Equal(before, File.ReadAllBytes(Agents(root)));
+        Assert.Contains("UTF-16", r.Stdout);
+        Assert.Contains(".knit/items/", r.Stdout);
+    }
+
+    [Fact]
     public void No_tty_without_the_flag_writes_nothing_and_names_an_outdated_block()
     {
         using var root = new TempKnitRoot();

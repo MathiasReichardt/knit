@@ -2,6 +2,7 @@ using System.CommandLine;
 using Knit.Cli.Output;
 using Knit.Core.Config;
 using Knit.Core.IO;
+using Knit.Core.Refs;
 
 namespace Knit.Cli.Commands;
 
@@ -33,7 +34,8 @@ public static class RepoAction
     /// <remarks>
     /// A <see cref="WriteRefusedException"/> — someone else changed the item,
     /// holds the lock or holds the file — is a conflict, not a crash. So is a
-    /// <see cref="FileLockedException"/> on a read.
+    /// <see cref="FileLockedException"/> on a read. An <see cref="AmbiguousRefException"/>
+    /// is a ref that names no single file.
     /// </remarks>
     public static void SetRepoAction(
         this Command cmd, Func<CliContext, ParseResult, int> body, Func<ParseResult, bool>? needsHandle = null,
@@ -53,9 +55,14 @@ public static class RepoAction
                     : RepoLock.Acquire(ctx.Root, exclusive, note => Console.Error.WriteLine($"note: {note}"));
                 return body(ctx, parse);
             }
-            catch (Exception ex) when (ex is WriteRefusedException or FileLockedException)
+            catch (Exception ex) when (ex is WriteRefusedException or FileLockedException or SymlinkRefusedException
+                                           or FileTooLargeException or NotUtf8FileException or ItemUnreadableException)
             {
                 return Out.Error(ex.Message, ErrorCode.Conflict, json);
+            }
+            catch (AmbiguousRefException ex)
+            {
+                return Out.Error(ex.Message, ErrorCode.NotFound, json);
             }
         });
 }

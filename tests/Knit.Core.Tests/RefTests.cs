@@ -5,7 +5,7 @@ namespace Knit.Core.Tests;
 public class RefTests
 {
     [Theory]
-    [InlineData("item:0192f9b7-...", Bucket.Item, "0192f9b7-...")]
+    [InlineData("item:0192f9b7-aaaa", Bucket.Item, "0192f9b7-aaaa")]
     [InlineData("adr:0007", Bucket.Adr, "0007")]
     [InlineData("doc:architecture", Bucket.Doc, "architecture")]
     [InlineData("feature:user-mgmt", Bucket.Feature, "user-mgmt")]
@@ -41,6 +41,12 @@ public class RefTests
     [InlineData("unknown:x")]
     [InlineData("adr:/leading-slash")]
     [InlineData("adr:trailing-slash/")]
+    [InlineData("doc:../escape")]
+    [InlineData("doc:a/../../escape")]
+    [InlineData("doc:a//b")]
+    [InlineData(@"doc:..\escape")]
+    [InlineData(@"doc:C:\escape")]
+    [InlineData("design:x:y")]
     public void Parse_rejects_malformed(string text)
     {
         var r = Ref.Parse(text);

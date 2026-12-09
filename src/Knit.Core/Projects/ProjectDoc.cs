@@ -83,7 +83,7 @@ public static class ProjectDoc
 
         var docTitle = string.IsNullOrWhiteSpace(title) ? LastSegment(slug) : title!;
         Directory.CreateDirectory(Path.GetDirectoryName(full)!);
-        AtomicFile.WriteAllText(full, $"# {docTitle}\n");
+        AtomicFile.CreateText(full, $"# {docTitle}\n");
         return OperationResult<CreateResult>.Ok(new CreateResult(full, asFolder));
     }
 
@@ -140,7 +140,9 @@ public static class ProjectDoc
 
         var destFolder = DocFolder.IsFolderForm(oldFull) ? Path.GetDirectoryName(destForm)! : destForm;
         if (File.Exists(destForm) || (DocFolder.IsFolderForm(oldFull) && Directory.Exists(destFolder)))
-            return OperationResult<MoveResult>.Error(KnitError.Conflict($"{newRelPath} already exists"));
+            return OperationResult<MoveResult>.Error(
+                DocFolderMove.CaseOnly(root, Path.GetFullPath(oldFull), destForm)
+                ?? KnitError.Conflict($"{newRelPath} already exists"));
 
         var result = DocFolderMove.Move(oldFull, destForm);
         var proseMove = result.WasFolderForm
@@ -170,7 +172,7 @@ public static class ProjectDoc
         if (Path.IsPathRooted(relPath)) return ("", "doc path must be relative");
         foreach (var seg in rel.Split('/'))
         {
-            if (seg.Length == 0 || seg == "." || seg == "..")
+            if (!PathSegments.IsName(seg))
                 return ("", $"invalid doc path segment '{seg}'");
         }
         return (rel, null);

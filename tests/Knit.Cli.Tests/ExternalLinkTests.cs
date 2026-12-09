@@ -138,7 +138,7 @@ public class ExternalLinkTests
         Assert.NotEqual(0, unknown.ExitCode);
         Assert.Contains("not a declared mount", unknown.Stderr);
 
-        Assert.Equal(0, root.Run("mount", "add", "company-docs", ".").ExitCode);
+        Assert.Equal(0, root.Run("mount", "add", "company-docs", ".", "--local").ExitCode);
 
         Assert.Equal(0, root.Run("link", id, "--repo", "company-docs").ExitCode);
         Assert.Equal("company-docs", Links(root, id).EnumerateArray().Single()

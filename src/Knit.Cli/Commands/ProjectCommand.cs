@@ -37,7 +37,7 @@ public static class ProjectCommand
         var yesOpt = new Option<bool>("--yes") { Aliases = { "-y" }, Description = "Skip the confirmation prompt" };
         var scrubOpt = new Option<bool>("--scrub-links")
         {
-            Description = "Also remove back-references pointing here (Milestone rows, relation links). Default: leave dangling",
+            Description = "Also remove back-references pointing here (Milestone and KB ref rows, relation links). Default: leave dangling",
         };
         c.Arguments.Add(slugArg);
         c.Options.Add(yesOpt);
@@ -59,19 +59,20 @@ public static class ProjectCommand
 
             if (!yes && !json && !Console.IsErrorRedirected)
             {
+                var ui = Out.Stderr();
                 var impact = Knit.Data.ProjectRemover.Preview(ctx.Store, ctx.Root, slug);
-                AnsiConsole.MarkupLine($"[yellow]Removing project[/] {Markup.Escape(slug)}:");
+                ui.MarkupLine($"[yellow]Removing project[/] {Markup.Escape(slug)}:");
                 if (impact.ItemId is { } iid)
-                    AnsiConsole.MarkupLine($"  [dim]item[/] {Out.Titled(ctx, iid)} deleted");
-                AnsiConsole.MarkupLine($"  [dim]doc folder[/] {impact.MilestoneCount} milestone(s), {impact.FileCount} file(s) deleted");
+                    ui.MarkupLine($"  [dim]item[/] {Out.Titled(ctx, iid)} deleted");
+                ui.MarkupLine($"  [dim]doc folder[/] {impact.MilestoneCount} milestone(s), {impact.FileCount} file(s) deleted");
                 if (impact.DirectChildIds.Count > 0)
-                    AnsiConsole.MarkupLine($"  [dim]{impact.DirectChildIds.Count} direct child(ren) re-rooted (parent cleared)[/]");
+                    ui.MarkupLine($"  [dim]{impact.DirectChildIds.Count} direct child(ren) re-rooted (parent cleared)[/]");
                 if (impact.DanglingItemIds.Count > 0)
-                    AnsiConsole.MarkupLine(scrub
+                    ui.MarkupLine(scrub
                         ? $"  [dim]{impact.DanglingItemIds.Count} item(s) with links here will be scrubbed[/]"
                         : $"  [dim]{impact.DanglingItemIds.Count} item(s) link here — left dangling (run `knit verify`)[/]");
-                AnsiConsole.MarkupLine("  [dim]recoverable via git until committed[/]");
-                if (!AnsiConsole.Confirm("Proceed?", defaultValue: false))
+                ui.MarkupLine("  [dim]recoverable via git until committed[/]");
+                if (!ui.Confirm("Proceed?", defaultValue: false))
                     return Out.Error("aborted", ErrorCode.BadArgument, json);
             }
 
@@ -778,13 +779,14 @@ public static class ProjectCommand
             var backlinks = Knit.Data.MilestoneResolver.LinkedItems(ctx.Store, project, slug);
             if (!parse.GetValue(yesOpt) && !json && !Console.IsErrorRedirected)
             {
-                AnsiConsole.MarkupLine($"[yellow]Deleting milestone[/] {Markup.Escape(project)}/{Markup.Escape(slug)}:");
+                var ui = Out.Stderr();
+                ui.MarkupLine($"[yellow]Deleting milestone[/] {Markup.Escape(project)}/{Markup.Escape(slug)}:");
                 if (backlinks.Count > 0)
-                    AnsiConsole.MarkupLine(scrub
+                    ui.MarkupLine(scrub
                         ? $"  [dim]{backlinks.Count} item back-link(s) will be scrubbed[/]"
                         : $"  [dim]{backlinks.Count} item(s) link here — left dangling (run `knit verify`)[/]");
-                AnsiConsole.MarkupLine("  [dim]recoverable via git until committed[/]");
-                if (!AnsiConsole.Confirm("Proceed?", defaultValue: false))
+                ui.MarkupLine("  [dim]recoverable via git until committed[/]");
+                if (!ui.Confirm("Proceed?", defaultValue: false))
                     return Out.Error("aborted", ErrorCode.BadArgument, json);
             }
 

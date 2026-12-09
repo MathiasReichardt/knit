@@ -100,6 +100,8 @@ public static class MilestoneMutator
     public static OperationResult<DeleteResult> Delete(ItemStore store, string root, string project, string slug,
         bool scrubLinks)
     {
+        if (ProjectsLayout.FindMilestone(root, project, slug) is var (onDiskProject, onDiskSlug, _))
+            (project, slug) = (onDiskProject, onDiskSlug);
         var backlinks = MilestoneResolver.LinkedItems(store, project, slug);
 
         var scrubbed = new List<string>();
@@ -144,7 +146,7 @@ public static class MilestoneMutator
             {
                 if (rows[i].Rel != LinkRel.Milestone) continue;
                 var abs = Path.GetFullPath(Path.Combine(sourceDir, rows[i].TargetPath)).Replace('\\', '/');
-                if (!string.Equals(abs, oldNorm, StringComparison.OrdinalIgnoreCase)) continue;
+                if (!string.Equals(abs, oldNorm, StringComparison.Ordinal)) continue;
                 rows[i] = rows[i] with { TargetPath = LinkPath.Relative(sourceDir, newAbsPath) };
                 didChange = true;
             }

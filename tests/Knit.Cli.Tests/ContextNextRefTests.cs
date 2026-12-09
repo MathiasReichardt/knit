@@ -315,6 +315,20 @@ public class ContextNextRefTests
     }
 
     [Fact]
+    public void Set_design_stores_the_slug_as_the_files_spell_it()
+    {
+        using var root = new TempKnitRoot();
+        Init(root);
+        Assert.Equal(0, root.Run("design", "new", "web-ui", "--title", "Web UI").ExitCode);
+        Assert.Equal(0, root.Run("add", "task", "t").ExitCode);
+        var id = ItemFixtures.FirstItemId(root);
+
+        var r = root.Run("set", id, "design=Web-UI");
+        Assert.Equal(0, r.ExitCode);
+        Assert.Contains("design: web-ui", File.ReadAllText(ItemFixtures.FirstItemFile(root)));
+    }
+
+    [Fact]
     public void Set_design_clears_with_empty_value()
     {
         using var root = new TempKnitRoot();

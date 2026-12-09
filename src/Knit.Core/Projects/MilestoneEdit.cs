@@ -1,6 +1,7 @@
 using System.Globalization;
 using Knit.Core.Frontmatter;
 using Knit.Core.Ids;
+using Knit.Core.IO;
 using Knit.Core.Paths;
 using Knit.Core.Result;
 
@@ -136,11 +137,12 @@ public static class MilestoneEdit
         if (string.IsNullOrEmpty(norm))
             return OperationResult<(string, string)>.Error(KnitError.BadArgument($"invalid slug '{newSlug}'"));
 
-        var oldPath = ProjectsLayout.MilestonePath(repoRoot, fromProject, oldSlug);
-        if (!File.Exists(oldPath))
-            return OperationResult<(string, string)>.Error(KnitError.NotFound($"no milestone '{fromProject}/{oldSlug}' at {oldPath}"));
+        if (ProjectsLayout.FindMilestone(repoRoot, fromProject, oldSlug) is not { Path: var oldPath })
+            return OperationResult<(string, string)>.Error(KnitError.NotFound(
+                $"no milestone '{fromProject}/{oldSlug}' at {ProjectsLayout.MilestonePath(repoRoot, fromProject, oldSlug)}"));
         if (!Directory.Exists(ProjectsLayout.ProjectDir(repoRoot, toProject)))
             return OperationResult<(string, string)>.Error(KnitError.NotFound($"no project '{toProject}' under .knit/projects/"));
+        toProject = PathIdentity.OnDisk(ProjectsLayout.ProjectsDir(repoRoot), toProject) ?? toProject;
 
         var newPath = ProjectsLayout.MilestonePath(repoRoot, toProject, norm);
         if (string.Equals(Path.GetFullPath(oldPath), Path.GetFullPath(newPath), StringComparison.OrdinalIgnoreCase))
@@ -151,7 +153,7 @@ public static class MilestoneEdit
             return OperationResult<(string, string)>.Error(KnitError.BadArgument("milestone path escapes .knit/projects/"));
 
         Directory.CreateDirectory(Path.GetDirectoryName(newPath)!);
-        File.Move(oldPath, newPath);
+        NoOverwrite.MoveFile(oldPath, newPath);
         return OperationResult<(string, string)>.Ok((oldPath, newPath));
     }
 

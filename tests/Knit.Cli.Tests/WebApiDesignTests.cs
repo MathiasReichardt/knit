@@ -127,6 +127,46 @@ public class WebApiDesignTests
         }
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Archive_reads_the_cycle_from_a_chunked_body_too(bool chunked)
+    {
+        var root = CreateRepoWithDesign();
+        try
+        {
+            var port = GetFreePort();
+            var app = WebApiBuilder.Build([], new WebApiOptions
+            {
+                RootPath = root, Port = port, OpenBrowser = false,
+                EnableStaticFiles = false, EnableWatch = false, EnableSearch = false,
+            });
+            await app.StartAsync();
+            try
+            {
+                using var http = TestApi.Client(port);
+                using var req = new HttpRequestMessage(HttpMethod.Post, "/api/designs/storage/archive");
+                req.Content = new StringContent("""{ "cycle": "v1" }""", System.Text.Encoding.UTF8, "application/json");
+                req.Headers.TransferEncodingChunked = chunked;
+
+                var r = await http.SendAsync(req);
+
+                Assert.Equal(HttpStatusCode.OK, r.StatusCode);
+                Assert.Contains("completed/storage/v1-design", (await r.Content.ReadFromJsonAsync<DesignArchiveResultDto>(
+                    new JsonSerializerOptions(JsonSerializerDefaults.Web)))!.NewPath);
+            }
+            finally
+            {
+                await app.StopAsync();
+                await app.DisposeAsync();
+            }
+        }
+        finally
+        {
+            TryDelete(root);
+        }
+    }
+
     private static string CreateRepoWithDesign()
     {
         var root = Path.Combine(Path.GetTempPath(), $"knit-design-{Guid.NewGuid():N}");

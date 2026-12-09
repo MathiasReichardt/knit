@@ -2,6 +2,7 @@ using System.CommandLine;
 using System.Text.Json;
 using Knit.Cli.Output;
 using Knit.Core.IO;
+using Knit.Core.Paths;
 using Knit.Core.Refs;
 using Knit.Core.Svg;
 using Spectre.Console;
@@ -50,7 +51,7 @@ public static class RefShowCommand
             if (d.Ref is { } r && d.Fragment is null && !sections)
                 return Dispatch(r, json, parse.GetValue(pathOnlyOpt), parse.GetValue(GlobalOptions.Root));
 
-            var (path, exists) = d.Resolve(ctx.Root);
+            var (path, exists, _) = d.Resolve(ctx.Root);
             if (!exists) return Out.Error($"{d.Doc} not found", ErrorCode.NotFound, json);
             if (parse.GetValue(pathOnlyOpt))
             {
@@ -152,12 +153,12 @@ public static class RefShowCommand
     // each node sits — not the paths and shapes, which are the file's to read.
     private static int ShowSvgOutline(string root, DocRef d, bool json)
     {
-        var (docPath, exists) = d.Resolve(root);
+        var (docPath, exists, _) = d.Resolve(root);
         if (!exists) return Out.Error($"{d.Doc} not found", ErrorCode.NotFound, json);
         var path = Path.Combine(Path.GetDirectoryName(docPath)!, d.SvgFile!);
-        if (!File.Exists(path))
+        if (!PathIdentity.ExistsAsSpelled(Path.GetDirectoryName(docPath)!, d.SvgFile!))
             return Out.Error($"no {d.SvgFile} next to {d.Doc} ({path})", ErrorCode.NotFound, json);
-        var svg = SvgDoc.TryParse(AtomicFile.ReadAllText(path), out var error);
+        var svg = SvgDoc.TryParse(AtomicFile.ReadAllTextLenient(path), out var error);
         if (svg?.Root is null)
             return Out.Error($"{path} is not well-formed XML: {error}", ErrorCode.BadArgument, json);
         var outline = SvgDoc.Outline(svg);

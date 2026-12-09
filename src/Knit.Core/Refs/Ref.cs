@@ -1,3 +1,4 @@
+using Knit.Core.Paths;
 using Knit.Core.Result;
 
 namespace Knit.Core.Refs;
@@ -23,7 +24,7 @@ public sealed record Ref(Bucket Bucket, string Slug)
         var slug = s[(colon + 1)..];
         if (!BucketStrings.TryParse(bucketStr, out var bucket))
             return OperationResult.Error<Ref>(KnitError.BadArgument($"unknown bucket '{bucketStr}' in ref '{text}'"));
-        if (string.IsNullOrWhiteSpace(slug) || slug.StartsWith('/') || slug.EndsWith('/'))
+        if (!PathSegments.IsRelPath(slug))
             return OperationResult.Error<Ref>(KnitError.BadArgument($"malformed slug in ref '{text}'"));
         return OperationResult.Ok(new Ref(bucket, slug));
     }

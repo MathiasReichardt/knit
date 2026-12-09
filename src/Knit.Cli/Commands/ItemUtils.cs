@@ -106,7 +106,7 @@ internal static class ItemUtils
         for (var i = 0; i < rows.Count; i++)
         {
             if (rows[i].Rel == LinkRel.KbRef
-                && string.Equals(rows[i].TargetPath, path, StringComparison.OrdinalIgnoreCase))
+                && string.Equals(rows[i].TargetPath, path, StringComparison.Ordinal))
             {
                 rows[i] = new LinkRow(LinkRel.KbRef, text, path, Note(notes, rows[i].Notes));
                 return item with { LinkRows = rows };
@@ -128,7 +128,7 @@ internal static class ItemUtils
         var path = LinkPath.Relative(sourceDir, targetFile);
         var rows = item.LinkRows
             .Where(r => !(r.Rel == LinkRel.KbRef
-                          && string.Equals(r.TargetPath, path, StringComparison.OrdinalIgnoreCase)))
+                          && string.Equals(r.TargetPath, path, StringComparison.Ordinal)))
             .ToList();
         return item with { LinkRows = rows };
     }
@@ -144,7 +144,7 @@ internal static class ItemUtils
         var sourceDir = sourceFile is not null ? Path.GetDirectoryName(sourceFile)! : ctx.Store.ItemsDir;
         var path = LinkPath.Relative(sourceDir, targetFile);
         var kept = item.LinkRows.FirstOrDefault(r => r.Rel == LinkRel.Milestone
-            && string.Equals(r.TargetPath, path, StringComparison.OrdinalIgnoreCase))?.Notes;
+            && string.Equals(r.TargetPath, path, StringComparison.Ordinal))?.Notes;
         var rows = item.LinkRows.Where(r => r.Rel != LinkRel.Milestone).ToList();
         rows.Add(new LinkRow(LinkRel.Milestone, text, path, Note(notes, kept)));
         return item with { LinkRows = rows };

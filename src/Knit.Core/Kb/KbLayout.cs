@@ -1,5 +1,7 @@
 using Knit.Core.Discovery;
+using Knit.Core.DocFolders;
 using Knit.Core.Refs;
+using Knit.Core.IO;
 
 namespace Knit.Core.Kb;
 
@@ -30,7 +32,7 @@ public static class KbLayout
         Path.Combine(BucketDir(repoRoot, r.Bucket), r.Slug + ".md");
 
     public static string FolderReadmePath(string repoRoot, Ref r) =>
-        Path.Combine(BucketDir(repoRoot, r.Bucket), r.Slug, "readme.md");
+        DocFolder.FolderReadmePath(BucketDir(repoRoot, r.Bucket), r.Slug);
 
     /// <summary>
     /// Create a bucket's folder on demand. Idempotent.
@@ -56,7 +58,7 @@ public static class KbLayout
     {
         var kbDir = KbDir(repoRoot);
         if (!Directory.Exists(kbDir)) yield break;
-        foreach (var file in Directory.EnumerateFiles(kbDir, "*.md", SearchOption.AllDirectories))
+        foreach (var file in KnitDirectory.EnumerateFiles(kbDir, "*.md", recursive: true))
         {
             if (!IsArtifactFile(repoRoot, file)) continue;
             yield return file;

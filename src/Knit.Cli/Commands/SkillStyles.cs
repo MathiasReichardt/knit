@@ -46,7 +46,7 @@ public static class SkillStyles
     private static string CodexHome()
     {
         var overridden = Environment.GetEnvironmentVariable("CODEX_HOME");
-        return string.IsNullOrWhiteSpace(overridden) ? Path.Combine(Home(), ".codex") : overridden;
+        return string.IsNullOrWhiteSpace(overridden) ? Path.Combine(Home(), ".codex") : Path.GetFullPath(overridden);
     }
 
     public static SkillStyle? Parse(string name) =>

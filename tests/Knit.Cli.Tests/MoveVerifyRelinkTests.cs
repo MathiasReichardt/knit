@@ -1,4 +1,6 @@
+using System.Diagnostics;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Knit.Cli.Output;
 
 namespace Knit.Cli.Tests;
@@ -224,6 +226,57 @@ public class MoveVerifyRelinkTests
         Assert.NotEqual(0, r.ExitCode);
         Assert.Contains("\"link_targets\"", r.Stdout);
         Assert.Contains("doc:missing", r.Stdout);
+    }
+
+    // Windows and macOS open a mis-cased name, Linux and the forge don't: the
+    // verdict is the same on every OS.
+    [Fact]
+    public void Verify_flags_a_target_whose_letter_case_differs_from_the_file()
+    {
+        using var root = new TempKnitRoot();
+        Init(root);
+        Directory.CreateDirectory(Path.Combine(root.Path, "src"));
+        File.WriteAllText(Path.Combine(root.Path, "src", "a.cs"), "x");
+        Assert.Equal(0, root.Run("kb", "add", "doc", "architecture").ExitCode);
+        File.AppendAllText(Path.Combine(root.Path, ".knit", "kb", "docs", "architecture.md"),
+            "\nSee `doc:Architecture` and [a](../../../src/A.cs), not [ok](../../../src/a.cs).\n");
+        Assert.Equal(0, root.Run("add", "task", "linked").ExitCode);
+        File.AppendAllText(ItemFixtures.FirstItemFile(root),
+            "\n## Links\n\n| Rel | Target | Notes |\n|---|---|---|\n" +
+            "| KB ref | [doc:Architecture](../kb/docs/Architecture.md) | |\n");
+
+        var r = root.Run("verify", "--json");
+
+        var json = JsonDocument.Parse(r.Stdout).RootElement;
+        var proseRef = Assert.Single(json.GetProperty("prose_refs").EnumerateArray());
+        Assert.Equal("case_mismatch", proseRef.GetProperty("reason").GetString());
+        Assert.Equal("doc:architecture", proseRef.GetProperty("candidates")[0].GetString());
+        var link = Assert.Single(json.GetProperty("prose_links").EnumerateArray());
+        Assert.Equal("../../../src/A.cs", link.GetProperty("target").GetString());
+        Assert.Contains("Architecture.md", Assert.Single(json.GetProperty("link_targets").EnumerateArray()).ToString());
+    }
+
+    [Fact]
+    public void Relink_respells_a_target_and_a_prose_ref_whose_letter_case_differs()
+    {
+        using var root = new TempKnitRoot();
+        Init(root);
+        // Two `orders.md` in different buckets: the basename match can't pick, the spelling can.
+        Assert.Equal(0, root.Run("kb", "add", "doc", "orders").ExitCode);
+        Assert.Equal(0, root.Run("kb", "add", "feature", "orders").ExitCode);
+        Assert.Equal(0, root.Run("add", "task", "linked").ExitCode);
+        var item = ItemFixtures.FirstItemFile(root);
+        File.AppendAllText(item,
+            "\nSee `doc:Orders`.\n\n## Links\n\n| Rel | Target | Notes |\n|---|---|---|\n" +
+            "| KB ref | [doc:orders](../kb/Docs/Orders.md) | |\n");
+
+        Assert.Equal(0, root.Run("relink", "--non-interactive").ExitCode);
+
+        var content = File.ReadAllText(item);
+        Assert.Contains("`doc:orders`", content);
+        Assert.Contains("(../kb/docs/orders.md)", content);
+        var verify = root.Run("verify");
+        Assert.True(verify.ExitCode == 0, verify.Stdout + verify.Stderr);
     }
 
     [Fact]
@@ -631,5 +684,141 @@ public class MoveVerifyRelinkTests
         var fixedContent = File.ReadAllText(betaFile);
         Assert.Contains($"{alphaEntry}.md", fixedContent);
         Assert.DoesNotContain("wrong-slug", fixedContent);
+    }
+
+    // Windows opens a `\` target, Linux, macOS and markdown viewers don't: the
+    // verdict is the same on every OS, and relink writes `/`.
+    [Fact]
+    public void A_backslash_link_target_is_broken_on_every_os_and_relink_writes_slashes()
+    {
+        using var root = new TempKnitRoot();
+        Init(root);
+        Assert.Equal(0, root.Run("kb", "add", "doc", "architecture").ExitCode);
+        Assert.Equal(0, root.Run("add", "task", "linked").ExitCode);
+        var file = ItemFixtures.FirstItemFile(root);
+        File.AppendAllText(file,
+            "\n## Links\n\n| Rel | Target | Notes |\n|---|---|---|\n" +
+            "| KB ref | [doc:architecture](..\\kb\\docs\\architecture.md) | |\n");
+
+        var r = root.Run("verify", "--json");
+        Assert.NotEqual(0, r.ExitCode);
+        var link = Assert.Single(JsonDocument.Parse(r.Stdout).RootElement.GetProperty("link_targets").EnumerateArray());
+        Assert.Contains("architecture.md", link.ToString());
+
+        Assert.Equal(0, root.Run("relink", "--non-interactive").ExitCode);
+        Assert.Contains("](../kb/docs/architecture.md)", File.ReadAllText(file));
+        Assert.Equal(0, root.Run("verify").ExitCode);
+    }
+
+    [Fact]
+    public void Verify_names_a_locked_file_and_still_runs_every_other_check()
+    {
+        // Only Windows has an exclusive lock a test can take.
+        if (!OperatingSystem.IsWindows()) return;
+        using var root = new TempKnitRoot();
+        Init(root);
+        Assert.Equal(0, root.Run("add", "task", "x").ExitCode);
+        Assert.Equal(0, root.Run("kb", "add", "doc", "locked").ExitCode);
+        var item = ItemFixtures.FirstItemFile(root);
+        var doc = Path.Combine(root.Path, ".knit", "kb", "docs", "locked.md");
+
+        string stdout;
+        var clock = Stopwatch.StartNew();
+        using (new FileStream(item, FileMode.Open, FileAccess.Read, FileShare.None))
+        using (new FileStream(doc, FileMode.Open, FileAccess.Read, FileShare.None))
+            stdout = root.Run("verify", "--json").Stdout;
+
+        // Each locked file waits the read retries once, not at every scan that opens it.
+        Assert.True(clock.Elapsed < TimeSpan.FromSeconds(5), $"verify took {clock.Elapsed}");
+        var json = JsonDocument.Parse(stdout).RootElement;
+        Assert.Contains(json.GetProperty("invalid_items").EnumerateArray(), f => f.ToString().Contains("unreadable"));
+        Assert.Contains(json.GetProperty("stray_files").EnumerateArray(),
+            f => f.ToString().Contains("unreadable") && f.ToString().Contains("locked.md"));
+    }
+
+    // A Windows-1252 byte decoded leniently became U+FFFD on the next write.
+    [Fact]
+    public void A_file_that_is_not_utf8_is_never_rewritten_and_verify_names_it()
+    {
+        using var root = new TempKnitRoot();
+        Init(root);
+        var add = root.Run("add", "task", "x", "--json");
+        var id = JsonDocument.Parse(add.Stdout).RootElement.GetProperty("id").GetString()!;
+        Assert.Equal(0, root.Run("kb", "add", "doc", "legacy").ExitCode);
+        var item = ItemFixtures.FirstItemFile(root);
+        var doc = Path.Combine(root.Path, ".knit", "kb", "docs", "legacy.md");
+        File.WriteAllBytes(item, [.. File.ReadAllBytes(item), .. "caf"u8, 0xE9, .. "\n"u8]);
+        File.WriteAllBytes(doc, [.. File.ReadAllBytes(doc), .. "caf"u8, 0xE9, .. "\n"u8]);
+        var before = File.ReadAllBytes(item);
+
+        var start = root.Run("start", id);
+        Assert.NotEqual(0, start.ExitCode);
+        Assert.Contains("not valid UTF-8", start.Stderr);
+        Assert.Equal(before, File.ReadAllBytes(item));
+
+        var json = JsonDocument.Parse(root.Run("verify", "--json").Stdout).RootElement;
+        Assert.Contains(json.GetProperty("invalid_items").EnumerateArray(), f => f.ToString().Contains("not valid UTF-8"));
+        Assert.Contains(json.GetProperty("stray_files").EnumerateArray(),
+            f => f.ToString().Contains("not valid UTF-8") && f.ToString().Contains("legacy.md"));
+    }
+
+    // `due: 20.11.2026` read as "no due date" and the next mutation dropped it.
+    [Fact]
+    public void An_unparseable_known_key_refuses_writes_and_verify_names_it()
+    {
+        using var root = new TempKnitRoot();
+        Init(root);
+        var add = root.Run("add", "task", "x", "--json");
+        var id = JsonDocument.Parse(add.Stdout).RootElement.GetProperty("id").GetString()!;
+        var item = ItemFixtures.FirstItemFile(root);
+        File.WriteAllText(item, File.ReadAllText(item).Replace("\nstate:", "\ndue: 20.11.2026\nstate:"));
+        var before = File.ReadAllBytes(item);
+
+        var start = root.Run("start", id);
+        Assert.NotEqual(0, start.ExitCode);
+        Assert.Contains("due: '20.11.2026'", start.Stderr);
+        Assert.Equal(before, File.ReadAllBytes(item));
+
+        Assert.Contains("read-only", root.Run("show", id).Stdout);
+        var shown = JsonDocument.Parse(root.Run("show", id, "--json").Stdout).RootElement;
+        Assert.Contains("20.11.2026", shown.GetProperty("field_problems")[0].GetString());
+
+        var json = JsonDocument.Parse(root.Run("verify", "--json").Stdout).RootElement;
+        Assert.Contains(json.GetProperty("invalid_items").EnumerateArray(), f => f.ToString().Contains("20.11.2026"));
+    }
+
+    // A bad comment date read as 1970 and the next write stored that.
+    [Fact]
+    public void A_comment_date_that_does_not_parse_refuses_writes_and_verify_names_it()
+    {
+        using var root = new TempKnitRoot();
+        Init(root);
+        var id = JsonDocument.Parse(root.Run("add", "task", "x", "--json").Stdout).RootElement.GetProperty("id").GetString()!;
+        Assert.Equal(0, root.Run("comment", id, "hi").ExitCode);
+        var item = ItemFixtures.FirstItemFile(root);
+        File.WriteAllText(item, Regex.Replace(File.ReadAllText(item), @"\d{4}-\d\d-\d\d \d\d:\d\d UTC", "last week"));
+        var before = File.ReadAllBytes(item);
+
+        var start = root.Run("start", id);
+
+        Assert.NotEqual(0, start.ExitCode);
+        Assert.Contains("last week", start.Stderr);
+        Assert.Equal(before, File.ReadAllBytes(item));
+        var json = JsonDocument.Parse(root.Run("verify", "--json").Stdout).RootElement;
+        Assert.Contains(json.GetProperty("invalid_items").EnumerateArray(), f => f.ToString().Contains("last week"));
+    }
+
+    [Fact]
+    public void Verify_names_an_item_without_created()
+    {
+        using var root = new TempKnitRoot();
+        Init(root);
+        root.Run("add", "task", "x");
+        var item = ItemFixtures.FirstItemFile(root);
+        File.WriteAllText(item, Regex.Replace(File.ReadAllText(item), @"\ncreated:[^\n]*", ""));
+
+        var json = JsonDocument.Parse(root.Run("verify", "--json").Stdout).RootElement;
+
+        Assert.Contains(json.GetProperty("invalid_items").EnumerateArray(), f => f.ToString().Contains("missing 'created'"));
     }
 }

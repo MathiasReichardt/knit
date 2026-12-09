@@ -49,8 +49,7 @@ Group → commands. Run `knit <cmd> --help` for flags.
     default-no question. A `CLAUDE.md` that imports `@AGENTS.md` gets it via
     `AGENTS.md`. Without a terminal, `--agents-file project` writes it; without
     the flag, nothing is written.
-  - Installs stamp `<skills-root>/.knit-bundle.json` with the producing binary's
-    version. A bare `skill update` refreshes every bundle it finds (repo and
+  - A bare `skill update` refreshes every bundle it finds (repo and
     global, both styles), one line each; `--global` / `--style` / `--target`
     narrow it, `--check` reports without writing.
     A bundle newer than the binary is flagged: update `knit`, not the skills —
@@ -107,6 +106,8 @@ Group → commands. Run `knit <cmd> --help` for flags.
   `config.local.json` > `config.json` > global > default. Read a setting with
   `knit config get <key>`, never by parsing `config.json`. Commands that record
   you (`add`, `start`, `comment`, `--mine`, …) refuse without a handle.
+  An unsigned `config.local.json` refuses every command — **never run
+  `knit trust` or delete the file yourself**; show the user the error.
   [Config](references/config.md).
 - **Conventions** — `conventions` (bare: print user, then repo; `--scope`),
   `conventions set --scope repo|user` (replaces the file from stdin),
@@ -125,6 +126,9 @@ Group → commands. Run `knit <cmd> --help` for flags.
   another machine, and say why it matters: the API is unauthenticated and has
   every mutator the CLI has, so a non-loopback bind grants write access to
   anyone who can reach the port. The command warns on stderr when it does.
+  The server answers IP addresses and `localhost` only; a host name (container,
+  proxy, alias) needs `--allowed-host <name>`, else 403 — only a name whose
+  DNS the user controls, since an allowed name reopens DNS rebinding.
 
 ## Gotchas (the bits `--help` doesn't shout about)
 
@@ -245,9 +249,6 @@ flag in scripted / `--json` mode) and only sweeps open descendants.
   disk. Not reversible from the
   CLI — only `git`. Use only when the item must be gone (e.g. created
   by mistake).
-- Only accepts an **item id** (or unambiguous prefix). It cannot be
-  used to delete arbitrary files — the id is resolved through the
-  item store and a missing/ambiguous id is rejected.
 - Refuses when descendants exist unless `--cascade` is passed (or you
   confirm interactively). Interactive run prompts before deleting;
   scripted / `--json` runs require `--yes` (or `--cascade` for
@@ -258,16 +259,6 @@ flag in scripted / `--json` mode) and only sweeps open descendants.
 ### `--json` envelopes differ per command
 
 There is no single wrapper — check the shape before you `jq` it:
-
-| Command | Top level | Items at |
-| --- | --- | --- |
-| any mutator (`add`, `start`, `set`, …) | the item object itself | `.` |
-| `comment` | `{ item_id, comment }` | — (the new comment) |
-| `list`, `ready` | `{ items: [...] }` | `.items[]` |
-| `tree` | `{ roots: [...], unparented: [...] }` | `.roots[].item`, recursing into `.children[]` |
-| `search` | `{ hits: [...] }` | `.hits[]` (kind + id + snippet, not a full item; `type`/`state` only on item hits) |
-| `timeline` | `{ from, to, nodes, edges, milestones }` | `.nodes[]` (timeline shape, not `JsonItem`) |
-| `status` | counts + `{ by_assignee, blocked_items, overdue_items }` | `.blocked_items[]` / `.overdue_items[]` (full `JsonItem`s) |
 
 - `tree`'s `unparented` is the **orphan** bucket — items whose `parent:`
   points at an id that doesn't resolve. Items with no parent at all are
@@ -305,10 +296,8 @@ Resolving:
 
 Closing a blocker resolves nothing. Every call that closes an item
 (`done`, `dismiss`, `set state=`) lists the open items still blocked by
-it with the fix per item; `--json` carries them as `blocked_dependents`
-(`id`, `title`, `remaining` — what else blocks it, null ⇔ this was the
-only impediment). The key is present only when the call closed the item
-(`[]` when nothing depends), on each `cascaded` entry too. `verify` warns
+it with the fix per item; `--json` carries them as `blocked_dependents`,
+present only when the call closed the item. `verify` warns
 on the rows left behind.
 
 The `blocked` key in `--json` (`show`, `list`, `timeline`) is the
@@ -357,6 +346,13 @@ write to an item someone changed since you read it is re-applied onto theirs:
   the file beside it is intact; delete the temp.
 - **A write that can't replace its file** (a share dropped, a file held open)
   exits `4` with the path and writes nothing — don't retry in a loop; report it.
+
+### Hand-edited files that knit refuses
+
+- **A known key knit can't parse** (`due: 20.11.2026`, `priority: urgent`,
+  `type: storry`): the item still lists and shows (a `read-only` row in `show`,
+  `field_problems` in `show --json`), but every write to it exits `4` naming
+  the key — fix the frontmatter line, then re-run. `knit verify` lists both.
 
 ### Exit codes
 
@@ -442,16 +438,14 @@ knit design edit widget      --delete-section "Non-goals"
 
 Pick by intent: `--value ""` means "this section applies, nobody has
 filled it in yet"; `--delete-section` means "this section does not apply
-to this item". An unknown heading is an error naming the sections the
-item does have — a typo never reports a cleanup that didn't happen — and
-a typo in the second name leaves the first section alone.
+to this item".
 
 ### Minted ids can differ from what you asked for
 
 Every slug you pass — KB slugs and sub-doc leaves, idea `--slug`, source
 `id`, `kb rename` targets, every slate name — is slugified per segment:
-lowercased, diacritics folded, non-alphanumerics → `-`, capped at 40 chars.
-A stray `/`, space or punctuation is normalised, not rejected; a valid slug
+lowercased, diacritics folded, non-alphanumerics → `-`, capped at 40 chars;
+a Windows device name (`con`, `aux`, `nul`, `com1` …) gets `-1`. A stray `/`, space or punctuation is normalised, not rejected; a valid slug
 is unchanged. When that changes the id beyond lowercasing and spacing, the
 verb prints a `note: <input> → <id> (<reason>)` on **stderr** — stdout still
 carries only the id, so `$(knit ...)` keeps working. Under `--json` the same
@@ -488,9 +482,7 @@ existing children. Scripted / `--json` runs need `--yes`. Details:
 
 ## Version
 
-`knit version` prints the binary's version as a single stdout line, with
-no build metadata. `knit --version` is an alias emitting the identical
-line — either is safe to capture in a script.
+`knit version` (or `--version`) prints one line, safe to capture.
 
 ## Repo format version
 
@@ -506,10 +498,7 @@ version, **not** the binary's. It stays `1` for now.
 
 ## Licenses
 
-`knit licenses` prints Knit's MIT license plus the notices for the
-third-party code compiled into the binary (embedded — no repo, network or
-side files needed); `--third-party` narrows it to the notices, `--out <dir>`
-writes both files instead of printing.
+`knit licenses` prints Knit's license and the third-party notices.
 
 ## Hit friction?
 

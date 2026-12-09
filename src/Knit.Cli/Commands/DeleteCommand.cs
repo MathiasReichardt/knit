@@ -44,7 +44,7 @@ public static class DeleteCommand
                     return Out.Error(
                         $"item has {descendants.Count} descendant(s); pass --cascade to delete the whole subtree",
                         ErrorCode.BadArgument, json);
-                var answer = AnsiConsole.Confirm(
+                var answer = Out.Stderr().Confirm(
                     $"This item has {descendants.Count} descendant(s). Delete them too?",
                     defaultValue: false);
                 if (!answer) return Out.Error("aborted", ErrorCode.BadArgument, json);
@@ -56,7 +56,7 @@ public static class DeleteCommand
                 var label = cascade && descendants.Count > 0
                     ? $"Delete {Out.Titled(ctx, item)} (and {descendants.Count} descendant(s))?"
                     : $"Delete {Out.Titled(ctx, item)}?";
-                if (!AnsiConsole.Confirm(label, defaultValue: false))
+                if (!Out.Stderr().Confirm(label, defaultValue: false))
                     return Out.Error("aborted", ErrorCode.BadArgument, json);
             }
 

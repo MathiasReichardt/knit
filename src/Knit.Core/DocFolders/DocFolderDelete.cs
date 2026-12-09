@@ -1,4 +1,6 @@
 using Knit.Core.Result;
+using Knit.Core.IO;
+using Knit.Core.Paths;
 
 namespace Knit.Core.DocFolders;
 
@@ -37,16 +39,19 @@ public static class DocFolderDelete
         string containmentRoot, string targetPath, string indexFileName = DocFolder.IndexFileName)
     {
         var root = Path.GetFullPath(containmentRoot);
-        if (!IsContained(root, ResolveFinal(targetPath)))
+        if (!PathContainment.IsContained(root, ResolveFinal(targetPath)))
             return OperationResult<DocFolderDeletePlan>.Error(KnitError.BadArgument(
                 $"refusing to delete: resolved path escapes {root}"));
+        if (PathContainment.SymlinkInKnitTree(targetPath) is { } link)
+            return OperationResult<DocFolderDeletePlan>.Error(KnitError.BadArgument(
+                $"refusing to delete: {link} is a symlink or junction"));
 
         if (!DocFolder.IsFolderForm(targetPath))
             return OperationResult<DocFolderDeletePlan>.Ok(
                 new DocFolderDeletePlan(targetPath, false, null, [], [targetPath]));
 
         var folder = Path.GetDirectoryName(targetPath)!;
-        if (!IsContained(root, ResolveFinal(folder)))
+        if (!PathContainment.IsContained(root, ResolveFinal(folder)))
             return OperationResult<DocFolderDeletePlan>.Error(KnitError.BadArgument(
                 $"refusing to delete: folder escapes {root}"));
 
@@ -74,9 +79,10 @@ public static class DocFolderDelete
         var root = Path.GetFullPath(containmentRoot);
         if (!plan.IsFolderForm)
         {
-            if (!IsContained(root, ResolveFinal(plan.TargetPath)))
+            if (!PathContainment.IsContained(root, ResolveFinal(plan.TargetPath)))
                 return OperationResult<bool>.Error(KnitError.BadArgument(
                     $"refusing to delete: resolved path escapes {root}"));
+            SymlinkRefusedException.ThrowIfAny(plan.TargetPath);
             File.Delete(plan.TargetPath);
             return OperationResult<bool>.Ok(true);
         }
@@ -84,9 +90,10 @@ public static class DocFolderDelete
         if (plan.Blockers.Count > 0 && !deleteFolder)
             return OperationResult<bool>.Ok(false);
 
-        if (!IsContained(root, ResolveFinal(plan.Folder!)))
+        if (!PathContainment.IsContained(root, ResolveFinal(plan.Folder!)))
             return OperationResult<bool>.Error(KnitError.BadArgument(
                 $"refusing to delete: folder escapes {root}"));
+        SymlinkRefusedException.ThrowIfAny(plan.Folder!);
         Directory.Delete(plan.Folder!, recursive: true);
         return OperationResult<bool>.Ok(true);
     }
@@ -113,8 +120,8 @@ public static class DocFolderDelete
                 continue;
             }
             var name = Path.GetFileName(entry);
-            var isEntryReadme = string.Equals(Path.GetFullPath(entry), entryReadme, StringComparison.OrdinalIgnoreCase);
-            var isGeneratedIndex = string.Equals(name, indexFileName, StringComparison.OrdinalIgnoreCase);
+            var isEntryReadme = string.Equals(Path.GetFullPath(entry), entryReadme, PathContainment.NameComparison);
+            var isGeneratedIndex = string.Equals(name, indexFileName, PathContainment.NameComparison);
             if (!isEntryReadme && !isGeneratedIndex)
                 blockers.Add(entry);
             if (!isGeneratedIndex && name.EndsWith(".md", StringComparison.OrdinalIgnoreCase))
@@ -140,15 +147,5 @@ public static class DocFolderDelete
         }
         catch { /* fall through to the literal path */ }
         return full;
-    }
-
-    // OS-aware case sensitivity, prefix match on a separator-suffixed root so a
-    // sibling like `kb-other/` can't pass as `kb/`.
-    private static bool IsContained(string root, string candidate)
-    {
-        var sep = Path.DirectorySeparatorChar.ToString();
-        var rootWithSep = root.EndsWith(sep, StringComparison.Ordinal) ? root : root + sep;
-        var cmp = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
-        return candidate.StartsWith(rootWithSep, cmp) || string.Equals(candidate, root, cmp);
     }
 }

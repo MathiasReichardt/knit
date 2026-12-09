@@ -1,6 +1,9 @@
 using Knit.Core.Config;
+using Knit.Core.Discovery;
 using Knit.Core.Domain;
 using Knit.Core.Frontmatter;
+using Knit.Core.IO;
+using Knit.Core.Paths;
 using Knit.Data;
 using Knit.WebApi.Contracts;
 using Knit.WebApi.Services;
@@ -35,6 +38,7 @@ public static class DoctorEndpoints
                 logs.CreateLogger("Knit.WebApi.ItemCache").LogWarning(
                     "Item cache was stale for {Files}; replaced from the files", string.Join(", ", stale));
 
+            using var lockedReads = AtomicFile.RememberLockedReads();
             var invalidItems = RepoVerifier.ScanItemFiles(root, repo.Yaml);
             var strayFiles = RepoVerifier.ScanStrayFiles(root).Concat(RepoVerifier.ScanLooseFiles(repo.Store, root));
             var broken = RepoVerifier.Scan(repo.Store, root);
@@ -133,7 +137,15 @@ public static class DoctorEndpoints
         {
             var repo = new RepoServices(options);
             using var exclusive = repo.Exclusive("relink");
-            var source = Path.GetFullPath(Path.Combine(repo.Root, req.Source));
+            // The body names the file to rewrite: only an item or KB file under
+            // .knit/, never through a symlink.
+            if (string.IsNullOrWhiteSpace(req.Source) || NetworkPath.Is(req.Source))
+                return ApiProblem.Problem(StatusCodes.Status400BadRequest, "invalid_path", "source must be a repo path");
+            var root = Path.GetFullPath(repo.Root);
+            var source = Path.GetFullPath(Path.Combine(root, req.Source));
+            if (!PathContainment.IsContained(RepoDiscovery.KnitDir(root), source)
+                || PathContainment.HasSymlinkBelow(root, source))
+                return ApiProblem.Problem(StatusCodes.Status400BadRequest, "invalid_path", $"{req.Source} is not a file under {RepoDiscovery.KnitDirName}/");
             if (!File.Exists(source))
                 return ApiProblem.Problem(StatusCodes.Status404NotFound, "not_found", $"no file at {req.Source}");
 

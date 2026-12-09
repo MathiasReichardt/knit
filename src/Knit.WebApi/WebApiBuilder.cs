@@ -9,6 +9,8 @@ using Knit.Core;
 using Knit.Core.Config;
 using Knit.Core.Discovery;
 using Knit.Core.IO;
+using Knit.Core.Refs;
+using Knit.Core.Paths;
 using Knit.Data;
 using Knit.Data.Search;
 using Knit.WebApi.Contracts;
@@ -72,19 +74,23 @@ public static class WebApiBuilder
     /// Second line behind the markdown / SVG sanitizers: injected markup that
     /// slips past them still cannot run script. Inline styles stay allowed —
     /// Mermaid emits a style block per diagram, React and CodeMirror set style
-    /// attributes. External https images are allowed in docs.
+    /// attributes. External https images are allowed in docs. Forms may only
+    /// post back to the API.
     /// </summary>
     public const string ContentSecurityPolicy =
         "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; " +
-        "img-src 'self' data: https:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'";
+        "img-src 'self' data: https:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
 
     public static void Configure(WebApplication app, WebApiOptions options)
     {
         app.Use(async (ctx, next) =>
         {
             ctx.Response.Headers.ContentSecurityPolicy = ContentSecurityPolicy;
+            ctx.Response.Headers.XContentTypeOptions = "nosniff";
+            // Another site's <img src=…/api/raw> would learn which repo images exist.
+            ctx.Response.Headers["Cross-Origin-Resource-Policy"] = "same-origin";
             var refusal = RequestOriginGuard.Reject(
-                options.Bind, ctx.Request.Scheme, ctx.Request.Method, ctx.Request.Host,
+                options.Bind, options.AllowedHosts, ctx.Request.Scheme, ctx.Request.Method, ctx.Request.Host,
                 ctx.Request.Headers.Origin, ctx.Request.ContentType);
             if (refusal is null)
             {
@@ -94,13 +100,54 @@ public static class WebApiBuilder
             await ApiProblem.Problem(refusal.Status, refusal.Code, refusal.Reason).ExecuteAsync(ctx);
         });
 
-        // Another writer changed the item, holds the repo lock or holds the file.
+        // A config.local.json swapped for an unsigned one while the server runs:
+        // startup refused it, so every API call does too. 403, not 409 — the
+        // SPA reads a 409 on some routes as a domain answer. The root (which
+        // reports it, for the SPA's banner) and the event stream (which says
+        // when it is settled) read no config and stay open.
+        app.Use(async (ctx, next) =>
+        {
+            var path = ctx.Request.Path;
+            if (path.StartsWithSegments("/api")
+                && !path.Equals("/api/root") && !path.Equals("/api/events")
+                && RepoDiscovery.UnsignedLocal(options.RootPath) is { } unsigned)
+            {
+                await ApiProblem.Problem(StatusCodes.Status403Forbidden, "config_unsigned",
+                    $"{unsigned} is not signed on this machine, so knit applies none of it — " +
+                    "delete it if it came with the repo or a download, or run 'knit trust' on a terminal").ExecuteAsync(ctx);
+                return;
+            }
+            await next(ctx);
+        });
+
+        // Another writer changed the item, holds the repo lock or holds the file;
+        // or the path runs through a symlink under .knit/.
         app.Use(async (ctx, next) =>
         {
             try { await next(ctx); }
             catch (WriteRefusedException ex) when (!ctx.Response.HasStarted)
             {
                 await ApiProblem.Problem(StatusCodes.Status409Conflict, "write_refused", ex.Message).ExecuteAsync(ctx);
+            }
+            catch (SymlinkRefusedException ex) when (!ctx.Response.HasStarted)
+            {
+                await ApiProblem.Problem(StatusCodes.Status400BadRequest, "symlink_refused", ex.Message).ExecuteAsync(ctx);
+            }
+            catch (FileTooLargeException ex) when (!ctx.Response.HasStarted)
+            {
+                await ApiProblem.Problem(StatusCodes.Status422UnprocessableEntity, "file_too_large", ex.Message).ExecuteAsync(ctx);
+            }
+            catch (NotUtf8FileException ex) when (!ctx.Response.HasStarted)
+            {
+                await ApiProblem.Problem(StatusCodes.Status422UnprocessableEntity, "not_utf8", ex.Message).ExecuteAsync(ctx);
+            }
+            catch (ItemUnreadableException ex) when (!ctx.Response.HasStarted)
+            {
+                await ApiProblem.Problem(StatusCodes.Status422UnprocessableEntity, "item_unreadable", ex.Message).ExecuteAsync(ctx);
+            }
+            catch (AmbiguousRefException ex) when (!ctx.Response.HasStarted)
+            {
+                await ApiProblem.Problem(StatusCodes.Status400BadRequest, "ambiguous_ref", ex.Message).ExecuteAsync(ctx);
             }
             // 423, not 409: the SPA reads a 409 on some routes as a domain answer.
             catch (FileLockedException ex) when (!ctx.Response.HasStarted)
@@ -120,7 +167,8 @@ public static class WebApiBuilder
         app.MapGet("/api/root", () => new RootDto(
             Path.GetFullPath(options.RootPath),
             options.RedirectedFrom,
-            options.Unshared is { } u ? new UnsharedWorktreeDto(u.Target, u.Bare, u.Command) : null));
+            options.Unshared is { } u ? new UnsharedWorktreeDto(u.Target, u.Bare, u.Command) : null,
+            RepoDiscovery.UnsignedLocal(options.RootPath)));
         app.MapRepo(options);
         app.MapShare(options);
 
@@ -174,14 +222,18 @@ public static class WebApiBuilder
 
     private static void TryOpenBrowser(string url, ILogger logger)
     {
+        // Never a bare program name: it would resolve against the working
+        // directory, which is the (possibly untrusted) repo.
         try
         {
             if (OperatingSystem.IsWindows())
-                Process.Start(new ProcessStartInfo("cmd", $"/c start {url}") { CreateNoWindow = true });
+                Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
             else if (OperatingSystem.IsMacOS())
-                Process.Start("open", url);
+                Process.Start("/usr/bin/open", [url]);
+            else if (ExecutableLookup.Find("xdg-open") is { } xdgOpen)
+                Process.Start(xdgOpen, [url]);
             else
-                Process.Start("xdg-open", url);
+                logger.LogWarning("No xdg-open on PATH; open {Url} yourself.", url);
         }
         catch (Exception ex)
         {

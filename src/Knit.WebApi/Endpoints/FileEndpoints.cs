@@ -150,9 +150,21 @@ public static class FileEndpoints
             error = "path escapes the resolution root";
             return false;
         }
+        if (InGitDir(rootFull, candidate))
+        {
+            error = ".git is not served";
+            return false;
+        }
         fullPath = candidate;
         return true;
     }
+
+    // .git/config can hold a token in a remote URL. GIT~1 is .git's 8.3 alias on Windows.
+    private static bool InGitDir(string root, string candidate) =>
+        Path.GetRelativePath(root, candidate)
+            .Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
+            .Any(s => s.Equals(".git", StringComparison.OrdinalIgnoreCase)
+                      || (s.StartsWith("GIT~", StringComparison.OrdinalIgnoreCase) && s.Length > 4 && s[4..].All(char.IsAsciiDigit)));
 
     private static bool LooksBinary(byte[] bytes)
     {

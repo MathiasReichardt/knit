@@ -2,7 +2,8 @@ namespace Knit.WebApi.Contracts;
 
 /// <param name="RedirectedFrom">The checkout whose knit root redirect points here, or null.</param>
 /// <param name="Unshared">This worktree uses its own .knit/ undecided while another checkout has one, else null.</param>
-public sealed record RootDto(string RootPath, string? RedirectedFrom, UnsharedWorktreeDto? Unshared);
+/// <param name="Unsigned">The <c>config.local.json</c> this machine did not sign, which stops every other API call, else null.</param>
+public sealed record RootDto(string RootPath, string? RedirectedFrom, UnsharedWorktreeDto? Unshared, string? Unsigned);
 
 /// <param name="Target">The checkout to share, or null when none can be named (reftable, no default worktree).</param>
 /// <param name="Bare">A bare repo's worktree — no main checkout, the share is by path.</param>

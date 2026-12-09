@@ -28,7 +28,7 @@ public static class ProjectScaffold
         var goalLine = string.IsNullOrWhiteSpace(goal)
             ? "What this project is for, and what \"done\" looks like."
             : goal.Trim();
-        AtomicFile.WriteAllText(path,
+        Write(path, force,
             $"# {title}\n\n" +
             $"## Goal\n{goalLine}\n\n" +
             "## Notes\nContext that belongs to the project but not to the roadmap or any one item.\n");
@@ -46,7 +46,7 @@ public static class ProjectScaffold
             return OperationResult<string>.Error(KnitError.Conflict(
                 $"roadmap already exists at {path}; pass --force to overwrite"));
 
-        AtomicFile.WriteAllText(path,
+        Write(path, force,
             $"# {title} — roadmap\n\n" +
             "How the milestones fit together — sequencing rationale, cross-cutting themes, risks; per-milestone detail lives in `milestones/`.\n");
         return OperationResult<string>.Ok(path);
@@ -83,8 +83,15 @@ public static class ProjectScaffold
         sb.Append($"# {title}\n\nWhat this milestone delivers, and what it deliberately leaves out.\n");
 
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        AtomicFile.WriteAllText(path, sb.ToString());
+        Write(path, force, sb.ToString());
         return OperationResult<string>.Ok(path);
+    }
+
+    // Unforced, a second creator racing the File.Exists check above is refused, not overwritten.
+    private static void Write(string path, bool force, string content)
+    {
+        if (force) AtomicFile.WriteAllText(path, content);
+        else AtomicFile.CreateText(path, content);
     }
 
     // Highest existing milestone rank in the project (null when none is ranked),

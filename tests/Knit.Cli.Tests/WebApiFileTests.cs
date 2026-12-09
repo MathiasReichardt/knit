@@ -100,6 +100,13 @@ public class WebApiFileTests
                 Assert.NotNull(bin);
                 Assert.Equal("application/octet-stream", bin!.Mime);
                 Assert.Equal("", bin.Content);
+
+                // .git/config may carry a token; refused under any spelling, incl. Windows' 8.3 alias.
+                Directory.CreateDirectory(Path.Combine(root, ".git"));
+                File.WriteAllText(Path.Combine(root, ".git", "config"), "url = https://token@example.com/x\n");
+                foreach (var p in new[] { ".git/config", ".GIT/config", "src/../.git/config", "GIT~1/config" })
+                    Assert.Equal(HttpStatusCode.BadRequest,
+                        (await http.GetAsync("/api/file?path=" + Uri.EscapeDataString(p))).StatusCode);
             }
             finally
             {

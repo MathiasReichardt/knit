@@ -1,4 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <!-- LibraryImport's generated marshalling (NoReplaceRename). -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="FunicularSwitch" Version="6.5.0" />
     <PackageReference Include="FunicularSwitch.Generators" Version="4.6.0">

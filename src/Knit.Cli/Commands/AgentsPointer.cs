@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using Knit.Cli.Output;
+using Knit.Core.IO;
 using Spectre.Console;
 
 namespace Knit.Cli.Commands;
@@ -51,7 +52,7 @@ internal static partial class AgentsPointer
         var claude = Path.Combine(cwd, SkillStyles.Claude.InstructionFile);
         var agents = Path.Combine(cwd, SkillStyles.Agents.InstructionFile);
         // A CLAUDE.md that imports AGENTS.md already reads its section there.
-        var redirected = File.Exists(claude) && ImportsAgents().IsMatch(File.ReadAllText(claude));
+        var redirected = File.Exists(claude) && ImportsAgents().IsMatch(AtomicFile.ReadAllTextLenient(claude));
         string[] offered = redirected ? [agents] : [claude, agents];
         var prechecked = SkillStyles.Detect(cwd)
             .Select(s => Path.Combine(cwd, s.InstructionFile))
@@ -127,7 +128,7 @@ internal static partial class AgentsPointer
     private static State StateOf(string path)
     {
         if (!File.Exists(path)) return State.Missing;
-        var text = File.ReadAllText(path);
+        var text = AtomicFile.ReadAllTextLenient(path);
         if (Section(text) is not { } section) return State.Missing;
         var current = text[section.Start..section.End].ReplaceLineEndings("\n").TrimEnd();
         return current == Block.ReplaceLineEndings("\n") ? State.Current : State.Outdated;
@@ -150,20 +151,33 @@ internal static partial class AgentsPointer
             return;
         }
 
-        var text = File.Exists(path) ? File.ReadAllText(path) : "";
-        var nl = text.Contains("\r\n", StringComparison.Ordinal) ? "\r\n" : "\n";
-        var block = Block.ReplaceLineEndings(nl) + nl;
+        string text;
+        try
+        {
+            text = File.Exists(path) ? AtomicFile.ReadAllText(path) : "";
+        }
+        catch (NotUtf8FileException ex)
+        {
+            // Rewritten as UTF-8, every line of the user's file would change.
+            AnsiConsole.MarkupLine($"[yellow]{Markup.Escape(ex.Message)}[/]; or add the Knit section by hand:");
+            AnsiConsole.WriteLine();
+            AnsiConsole.WriteLine(Block);
+            return;
+        }
+
+        // AtomicFile keeps the file's BOM and CRLF line ends.
+        const string block = Block + "\n";
         if (state == State.Outdated)
         {
             var (start, end) = Section(text)!.Value;
             var after = text[end..];
-            File.WriteAllText(path, text[..start] + block + (after.Length > 0 ? nl + after : ""));
+            AtomicFile.WriteAllText(path, text[..start] + block + (after.Length > 0 ? "\n" + after : ""));
             AnsiConsole.MarkupLine($"[green]replaced the Knit section in[/] {Markup.Escape(path)}");
             return;
         }
 
-        var lead = text.Length == 0 ? "" : text.EndsWith('\n') ? nl : nl + nl;
-        File.WriteAllText(path, text + lead + block);
+        var lead = text.Length == 0 ? "" : text.EndsWith('\n') ? "\n" : "\n\n";
+        AtomicFile.WriteAllText(path, text + lead + block);
         AnsiConsole.MarkupLine($"[green]added pointer to[/] {Markup.Escape(path)}");
     }
 }

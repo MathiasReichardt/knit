@@ -266,7 +266,7 @@ public static class StateCommands
 
             if (openDescendants.Count > 0 && !cascade && !json && Console.IsErrorRedirected == false)
             {
-                var answer = AnsiConsole.Confirm(
+                var answer = Out.Stderr().Confirm(
                     $"This item has {openDescendants.Count} open child(ren). Dismiss them too?",
                     defaultValue: false);
                 cascade = answer;

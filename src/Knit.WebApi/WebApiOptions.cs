@@ -31,6 +31,9 @@ public sealed class WebApiOptions
     /// <summary>Discovery's enclosing git root of the working directory, or null outside one.</summary>
     public string? GitRoot { get; set; }
     public BindAddress Bind { get; set; } = BindAddress.Loopback;
+
+    /// <summary>Host names answered besides loopback names and, on a wider bind, IP literals (<c>--allowed-host</c>).</summary>
+    public IReadOnlyCollection<string> AllowedHosts { get; set; } = [];
     public int Port { get; set; }
     public bool OpenBrowser { get; set; }
     public bool EnableStaticFiles { get; set; } = true;

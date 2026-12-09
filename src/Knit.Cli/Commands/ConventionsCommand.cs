@@ -49,7 +49,7 @@ public static class ConventionsCommand
             {
                 if (i > 0) Console.WriteLine();
                 Console.WriteLine($"# {present[i].Scope.ToWire()} conventions — {present[i].Path}\n");
-                Console.Write(present[i].Text);
+                Console.Write(TerminalSafe.Clean(present[i].Text ?? ""));
             }
             return 0;
         });

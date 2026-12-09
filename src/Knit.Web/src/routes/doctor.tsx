@@ -432,6 +432,7 @@ function Results({
             <code className="text-[11px]">{p.ref}</code>
             {p.reason === 'short_id' && <span className="text-zinc-500"> — full id {p.candidates[0]}, `knit relink` expands it</span>}
             {p.reason === 'ambiguous_id' && <span className="text-zinc-500"> — matches {p.candidates.join(', ')}</span>}
+            {p.reason === 'case_mismatch' && <span className="text-zinc-500"> — the file is spelled {p.candidates[0]}</span>}
             {p.reason === 'suffixed_anchor' && (
               <span className="text-zinc-500"> — it shifts when a same-named heading is added above; make the heading unique</span>
             )}
@@ -490,6 +491,7 @@ const PROSE_REF_LABEL: Record<string, string> = {
   unresolved: 'unresolved ref',
   short_id: 'short id',
   ambiguous_id: 'ambiguous short id',
+  case_mismatch: 'letter case differs',
   missing_section: 'missing section',
   suffixed_anchor: 'anchor of a repeated heading',
   reserved_anchor: 'heading anchor taken by pointers',

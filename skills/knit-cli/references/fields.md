@@ -10,8 +10,9 @@ knit set <id> due=2026-07-15   # set a deadline
 knit set <id> due=             # clear it
 ```
 
-- A malformed `due:` **already on disk** degrades to "no due" — it never
-  fails the item (CLI input, by contrast, is rejected).
+- A malformed `due:` **already on disk** reads as "no due", but every
+  write to the item is refused until the line is fixed (CLI input is
+  rejected outright).
 - `list` / `tree` emphasize **overdue** (red) and **due-soon** (amber)
   rows; the due-soon window is `due_soon_days` — a config key, so it may come
   from the repo or the user's global layer (default
@@ -35,8 +36,8 @@ knit set <id> priority=normal     # or priority= — both reset to the default
 
 - **Unset ⇒ `normal`.** An item with no `priority:` sorts and filters
   exactly as `normal`; the field is only written when it differs from
-  `normal`. A malformed value **on disk** degrades to `normal`; CLI input
-  (and `--min-priority`) rejects an unknown level.
+  `normal`. A malformed value **on disk** reads as `normal` and refuses
+  writes to the item; CLI input (and `--min-priority`) rejects an unknown level.
 - Filter with `--min-priority <level>` (threshold, inclusive upward),
   sort with `--sort priority` (critical-first, rank tiebreak). Both on
   `list`; `--min-priority` also on `tree`.
@@ -64,8 +65,8 @@ knit list --health at-risk --health off-track
 - Rendered as a word, not a glyph: alongside the state in `list`, after
   the title in `tree`, as a row in `show`, and as its own column in
   `knit project list` (the one view where every row is a project).
-- A malformed value on disk degrades to unset; CLI input (`set`,
-  `--health`) rejects an unknown signal.
+- A malformed value on disk reads as unset and refuses writes to the
+  item; CLI input (`set`, `--health`) rejects an unknown signal.
 
 ## Tags
 
@@ -81,8 +82,7 @@ knit set <id> tags=               # clear all tags
 - **Normalized on write:** trimmed, empties dropped, case-insensitively
   deduped keeping first-seen casing/order (`API,api` ⇒ just `API`).
   Unset ⇒ empty; the field is only written when non-empty.
-- No `tags+=` / `tags-=` yet — the setter splits on the first `=`, so
-  incremental add/remove is a tracked follow-up; use replace for now.
+- No incremental add / remove — `tags=` replaces the whole set.
 - Filter with `--tag` (repeatable, **AND**) / `--no-tag` (repeatable,
   exclude-any) on `list` + `tree`; `--json` always emits the resolved
   `tags` array (`[]` when none).

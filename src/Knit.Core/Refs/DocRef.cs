@@ -56,17 +56,22 @@ public sealed record DocRef(Ref? Ref, string? KnitPath, string? Fragment)
         return true;
     }
 
-    /// <summary>The doc's file and whether it exists. A path outside <c>.knit/</c> never exists.</summary>
-    public (string Path, bool Exists) Resolve(string root)
+    /// <summary>
+    /// The doc's file, whether it exists, and this address as the files spell
+    /// it. A path outside <c>.knit/</c> never exists; nor does one whose case
+    /// differs from the disk's.
+    /// </summary>
+    public (string Path, bool Exists, DocRef OnDisk) Resolve(string root)
     {
         if (Ref is not null)
         {
             var resolved = RefResolver.Resolve(Ref, root).GetValueOrThrow();
-            return (resolved.Path, resolved.Exists);
+            return (resolved.Path, resolved.Exists, WithRef(resolved.Ref));
         }
         var knitDir = System.IO.Path.GetFullPath(RepoDiscovery.KnitDir(root));
         var full = System.IO.Path.GetFullPath(System.IO.Path.Combine(root, KnitPath!));
-        return (full, PathContainment.IsContained(knitDir, full) && File.Exists(full));
+        return (full, PathContainment.IsContained(knitDir, full) && File.Exists(full)
+            && PathIdentity.ExistsAsSpelled(root, KnitPath!), this);
     }
 }
 

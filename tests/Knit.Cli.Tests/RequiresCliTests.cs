@@ -219,7 +219,7 @@ public class RequiresCliTests
         File.WriteAllText(Path.Combine(repo, ".knit", "config.json"), json);
 
     private static void WriteLocalConfig(string repo, string json) =>
-        File.WriteAllText(Path.Combine(repo, ".knit", "config.local.json"), json);
+        Knit.Core.Config.ConfigLoader.SaveRawFile(Path.Combine(repo, ".knit", "config.local.json"), (JsonObject)JsonNode.Parse(json)!);
 
     /// <summary>Runs from <paramref name="dir"/>, whitespace-collapsed like <c>KnitRootCliTests</c>.</summary>
     private static CliResult RunIn(TempKnitRoot root, string dir, params string[] args)

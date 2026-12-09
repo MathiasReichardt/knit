@@ -95,7 +95,7 @@ public static class RetypeCommand
                     summary += newParent is null
                         ? " and detach to root"
                         : $" and move under {Out.Titled(ctx, newParent)}";
-                if (!AnsiConsole.Confirm($"{summary}. Proceed?", defaultValue: false))
+                if (!Out.Stderr().Confirm($"{summary}. Proceed?", defaultValue: false))
                 {
                     AnsiConsole.MarkupLine("[yellow]aborted[/]");
                     return 0;

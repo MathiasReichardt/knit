@@ -104,6 +104,7 @@ public sealed class CliContext
             ? ""
             : $"; ignored {string.Join(", ", r.Skipped)} (no {ConfigLoader.FileName} — not a knit repo)";
 
+        if (r.Unsigned is { } unsigned) return Out.Error(TrustGuard.Refusal(unsigned), ErrorCode.Conflict, json);
         if (r.Redirected) return Out.Error(RedirectRefusal(r), ErrorCode.Conflict, json);
 
         // An override that is set but unresolvable must not read as "no repo
@@ -250,9 +251,5 @@ internal static class RootNotice
             $"[dim]— {share}, 'knit root --local' to keep this one (either silences this note)[/]");
     }
 
-    private static bool Same(string a, string? b) =>
-        b is not null && string.Equals(
-            Path.TrimEndingDirectorySeparator(Path.GetFullPath(a)),
-            Path.TrimEndingDirectorySeparator(Path.GetFullPath(b)),
-            OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
+    private static bool Same(string a, string? b) => b is not null && RepoDiscovery.SamePath(a, b);
 }

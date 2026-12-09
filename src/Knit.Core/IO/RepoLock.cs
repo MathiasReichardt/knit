@@ -14,15 +14,17 @@ namespace Knit.Core.IO;
 /// <para>
 /// The file records its owner (host, pid, operation, since), so a lock left
 /// behind names itself. A stale one is broken: on the owner's host when its pid
-/// is gone, anywhere after <see cref="StaleAfter"/> — a pid means nothing on
-/// another machine sharing the root.
+/// is gone — never by age, or a slow or suspended run would lose its lock to a
+/// second one — elsewhere after <see cref="StaleAfter"/>, as a pid means nothing
+/// on another machine sharing the root.
 /// </para>
 /// </summary>
 public sealed class RepoLock : IDisposable
 {
     public const string FileName = ".lock";
     public static readonly TimeSpan StaleAfter = TimeSpan.FromMinutes(2);
-    private static readonly TimeSpan DefaultWait = TimeSpan.FromSeconds(5);
+    /// <summary>How long a live owner is waited for when the caller names no wait. Tests shorten it.</summary>
+    public static TimeSpan DefaultWait { get; set; } = TimeSpan.FromSeconds(5);
 
     private readonly string _path;
     private readonly string _token;
@@ -76,7 +78,9 @@ public sealed class RepoLock : IDisposable
                 if (DateTimeOffset.UtcNow >= deadline)
                     throw new WriteRefusedException(
                         $"the repo is locked by {held.Describe()} — nothing written; re-run once it finishes. " +
-                        $"If that knit is gone, the lock is broken after {StaleAfter.TotalMinutes:0} minutes, or delete {path}");
+                        (held.IsLocal
+                            ? $"If that knit hangs, end it, or delete {path}"
+                            : $"If that knit is gone, the lock is broken after {StaleAfter.TotalMinutes:0} minutes, or delete {path}"));
                 Thread.Sleep(50);
             }
         }
@@ -143,12 +147,18 @@ public sealed class RepoLock : IDisposable
                 ? v.GetString()
                 : null;
 
+        public bool IsLocal => Pid is not null && string.Equals(Host, Environment.MachineName, StringComparison.OrdinalIgnoreCase);
+
         public bool IsStale()
         {
             var since = Since ?? new DateTimeOffset(Written, TimeSpan.Zero);
-            if (DateTimeOffset.UtcNow - since > StaleAfter) return true;
-            if (Pid is not { } pid || !string.Equals(Host, Environment.MachineName, StringComparison.OrdinalIgnoreCase))
-                return false;
+            if (IsLocal && OwnerGone(Pid!.Value, since) is { } gone) return gone;
+            return DateTimeOffset.UtcNow - since > StaleAfter;
+        }
+
+        // Null when the process can't be inspected: age decides then.
+        private static bool? OwnerGone(int pid, DateTimeOffset since)
+        {
             try
             {
                 using var process = Process.GetProcessById(pid);
@@ -157,7 +167,7 @@ public sealed class RepoLock : IDisposable
             }
             catch (ArgumentException) { return true; }
             catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception
-                                           or NotSupportedException) { return false; }
+                                           or NotSupportedException) { return null; }
         }
 
         public string Describe()

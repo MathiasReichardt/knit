@@ -19,10 +19,10 @@ export interface StandaloneSvg {
  * the background (none for transparent), well-formed XML, and no links.
  */
 export function standaloneSvg(svg: string, background: string | undefined): StandaloneSvg {
-  // The HTML parser: mermaid's HTML labels aren't always well-formed XML (`<br>`).
-  const holder = document.createElement('div')
+  // The HTML parser (inert: nothing loads or runs): mermaid's HTML labels aren't always well-formed XML (`<br>`).
+  const holder = document.createElement('template')
   holder.innerHTML = svg
-  const el = holder.querySelector('svg')
+  const el = holder.content.querySelector('svg')
   if (!el) throw new Error('No SVG in the rendered diagram')
   const [, , width = 0, height = 0] = (el.getAttribute('viewBox') ?? '').split(/[\s,]+/).map(Number)
   if (!(width > 0 && height > 0)) throw new Error('The rendered diagram has no size')

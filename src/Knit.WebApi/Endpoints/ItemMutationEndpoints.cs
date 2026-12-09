@@ -226,16 +226,9 @@ public static class ItemMutationEndpoints
             if (current is null) return Problem(404, "item_not_found", $"item not found: {id}");
             if (!RequireIfMatch(req, repo.Store, current, out var preconditionFailure)) return preconditionFailure!;
 
-            DismissRequestDto? body = null;
-            if (req.ContentLength > 0)
-            {
-                try
-                {
-                    body = await JsonSerializer.DeserializeAsync(
-                        req.Body, ApiJsonContext.Default.DismissRequestDto, ct);
-                }
-                catch (JsonException ex) { return Problem(400, "invalid_json", ex.Message); }
-            }
+            OptionalBody<DismissRequestDto> read = await OptionalJsonBody.ReadAsync(req, ApiJsonContext.Default.DismissRequestDto, ct);
+            if (read.Problem is { } problem) return problem;
+            var body = read.Body;
             var cascade = body?.Cascade == true;
 
             var dismissed = current with { State = ItemState.Dismissed };

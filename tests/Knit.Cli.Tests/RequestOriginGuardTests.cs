@@ -42,9 +42,29 @@ public class RequestOriginGuardTests : IDisposable
     public void A_loopback_bind_refuses_any_other_host(string host) =>
         Assert.NotNull(Reject(BindAddress.Loopback, "GET", host, origin: null));
 
+    [Theory]
+    [InlineData("192.168.1.10:5199")]
+    [InlineData("[fe80::1]:5199")]
+    [InlineData("localhost:5199")]
+    [InlineData("DevBox:5199")]
+    public void A_wide_bind_answers_an_ip_literal_loopback_or_allowed_name(string host) =>
+        Assert.Null(Reject(Wide, "GET", host, origin: null));
+
+    // A rebinding page sends its own domain as Host, on any bind.
+    [Theory]
+    [InlineData("evil.example:5199")]
+    [InlineData("devbox.evil.example:5199")]
+    [InlineData("")]
+    public void A_wide_bind_refuses_any_other_name(string host)
+    {
+        var refusal = Reject(Wide, "GET", host, origin: null);
+        Assert.Equal(StatusCodes.Status403Forbidden, refusal?.Status);
+        Assert.Contains("--allowed-host", refusal!.Reason);
+    }
+
     [Fact]
-    public void A_wide_bind_answers_any_host() =>
-        Assert.Null(Reject(Wide, "GET", "devbox:5199", origin: null));
+    public void A_loopback_bind_answers_an_allowed_name() =>
+        Assert.Null(Reject(BindAddress.Loopback, "GET", "devbox:5199", origin: null));
 
     [Theory]
     [InlineData("POST")]
@@ -114,6 +134,9 @@ public class RequestOriginGuardTests : IDisposable
             var ok = await http.GetAsync("/api/version");
             Assert.Equal(HttpStatusCode.OK, ok.StatusCode);
             Assert.Equal(WebApiBuilder.ContentSecurityPolicy, ok.Headers.GetValues("Content-Security-Policy").Single());
+            Assert.Contains("form-action 'self'", WebApiBuilder.ContentSecurityPolicy);
+            Assert.Equal("nosniff", ok.Headers.GetValues("X-Content-Type-Options").Single());
+            Assert.Equal("same-origin", ok.Headers.GetValues("Cross-Origin-Resource-Policy").Single());
 
             using var rebound = new HttpRequestMessage(HttpMethod.Get, "/api/version");
             rebound.Headers.Host = $"evil.example:{port}";
@@ -147,7 +170,7 @@ public class RequestOriginGuardTests : IDisposable
 
     private static RequestOriginGuard.Refusal? Reject(
         BindAddress bind, string method, string host, string? origin, string? contentType = Json) =>
-        RequestOriginGuard.Reject(bind, "http", method, new HostString(host), origin, contentType);
+        RequestOriginGuard.Reject(bind, ["devbox"], "http", method, new HostString(host), origin, contentType);
 
     private static BindAddress Parse(string raw)
     {

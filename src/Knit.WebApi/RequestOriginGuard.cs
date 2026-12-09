@@ -5,8 +5,10 @@ using Microsoft.Net.Http.Headers;
 namespace Knit.WebApi;
 
 /// <summary>
-/// Keeps other websites out of the unauthenticated API. A loopback bind only
-/// answers to a loopback <c>Host</c>, which stops DNS rebinding. A write must
+/// Keeps other websites out of the unauthenticated API. The <c>Host</c> must be
+/// a loopback name or IP, a name passed with <c>--allowed-host</c>, or — on a
+/// wider bind — any IP literal: a DNS-rebinding page always sends its own domain
+/// name, and a page served from an IP literal has no name to rebind. A write must
 /// carry <c>Content-Type: application/json</c>, even without a body: a web page
 /// can only send that cross-site after a CORS preflight, which this API never
 /// grants — so it holds even when a browser omits <c>Origin</c>. A write whose
@@ -19,10 +21,15 @@ public static class RequestOriginGuard
 
     /// <summary>Why the request is refused, or null to let it through.</summary>
     public static Refusal? Reject(
-        BindAddress bind, string scheme, string method, HostString host, string? origin, string? contentType)
+        BindAddress bind, IReadOnlyCollection<string> allowedHosts, string scheme, string method, HostString host,
+        string? origin, string? contentType)
     {
-        if (bind.IsLoopback && !IsLoopbackHost(host.Host))
-            return Forbidden($"Host '{host.Value}' is not a loopback name; this server only answers on localhost.");
+        if (!IsAllowedHost(bind, allowedHosts, host.Host))
+            return Forbidden(
+                (bind.IsLoopback
+                    ? $"Host '{host.Value}' is not localhost or a loopback IP. If you opened Knit by this name on purpose (alias, proxy), "
+                    : $"Host '{host.Value}' is not an IP address or an allowed name. Open Knit by its IP, or, if you opened it by this name on purpose, ")
+                + $"restart knit web with --allowed-host {host.Host} — only for a name whose DNS you control.");
 
         if (HttpMethods.IsGet(method) || HttpMethods.IsHead(method) || HttpMethods.IsOptions(method))
             return null;
@@ -46,10 +53,12 @@ public static class RequestOriginGuard
         MediaTypeHeaderValue.TryParse(contentType, out var parsed)
         && parsed.MediaType.Equals(MediaTypeNames.Application.Json, StringComparison.OrdinalIgnoreCase);
 
-    private static bool IsLoopbackHost(string? host)
+    private static bool IsAllowedHost(BindAddress bind, IReadOnlyCollection<string> allowedHosts, string? host)
     {
         if (string.IsNullOrEmpty(host)) return false;
-        if (host.Equals("localhost", StringComparison.OrdinalIgnoreCase)) return true;
-        return IPAddress.TryParse(host.Trim('[', ']'), out var ip) && IPAddress.IsLoopback(ip);
+        if (host.Equals("localhost", StringComparison.OrdinalIgnoreCase)
+            || allowedHosts.Any(a => a.Equals(host, StringComparison.OrdinalIgnoreCase)))
+            return true;
+        return IPAddress.TryParse(host.Trim('[', ']'), out var ip) && (IPAddress.IsLoopback(ip) || !bind.IsLoopback);
     }
 }

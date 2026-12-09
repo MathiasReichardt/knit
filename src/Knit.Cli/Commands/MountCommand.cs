@@ -109,6 +109,9 @@ public static class MountCommand
                     "or it resolves to a different directory in every repo",
                     ErrorCode.BadArgument, json);
 
+            if (SourceOf(file) == MountSource.Repo && MountResolver.CommittedRefusal(ctx.Root, declared) is { } refused)
+                return Out.Error($"'{declared}': {refused}", ErrorCode.BadArgument, json);
+
             if (ConfigLoader.ReadForWrite(target.Path) is not { } raw)
                 return Out.Error(ConfigLoader.Unwritable(file), ErrorCode.Conflict, json);
             if (raw[MountsKey] is not JsonObject mounts)
@@ -125,11 +128,6 @@ public static class MountCommand
             ConfigLoader.SaveRawFile(target.Path, raw);
 
             var info = MountResolver.Describe(ctx.Root, name, declared, SourceOf(file));
-            // Said at the moment it can still be fixed; `knit verify` repeats
-            // it for a config that arrived this way. A global mount is required
-            // to be absolute, so portability is not a defect there.
-            if (!info.Portable && info.Source != MountSource.Global)
-                Console.Error.WriteLine($"note: '{declared}' is absolute — this config is not portable to another machine");
             if (json)
             {
                 EmitJson(info);
@@ -271,11 +269,8 @@ public static class MountCommand
 
     private static string StateMarkup(MountInfo m)
     {
-        if (!m.Resolves) return "[red]unresolved[/]";
-        // A global mount is required to be absolute, so reporting it as "not
-        // portable" would be reporting the rule as a defect.
-        if (m.Source == MountSource.Global) return "[green]ok[/]";
-        return m.Portable ? "[green]ok[/]" : "[yellow]ok, not portable[/]";
+        if (m.Refused is not null) return "[red]refused[/]";
+        return m.Resolves ? "[green]ok[/]" : "[red]unresolved[/]";
     }
 
     private static void EmitJson(MountInfo info)
@@ -295,6 +290,7 @@ public static class MountCommand
         w.WriteString("source", Wire(m.Source));
         w.WriteBoolean("resolves", m.Resolves);
         w.WriteBoolean("portable", m.Portable);
+        if (m.Refused is not null) w.WriteString("refused", m.Refused);
         if (m.Shadowed.Count > 0)
         {
             w.WriteStartArray("shadowed");

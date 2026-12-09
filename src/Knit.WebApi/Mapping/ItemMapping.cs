@@ -126,7 +126,8 @@ public static class ItemMapping
             FilePath: filePath,
             Slate: NullIfEmpty(item.Slate),
             Health: item.Health?.ToWire(),
-            Project: NullIfEmpty(item.Project));
+            Project: NullIfEmpty(item.Project),
+            FieldProblems: item.FieldProblems.Count > 0 ? item.FieldProblems : null);
     }
 
     /// <summary>

@@ -110,8 +110,8 @@ discipline).
 `.knit/designs/<slug>-design.md` — markdown with frontmatter
 (`title`, `slug`, `created`).
 
-Seeded by `design new`. Fill the ones that apply and leave the rest — an
-empty heading is inert, and there is no CLI verb that removes a section:
+Seeded by `design new`. Fill the ones that apply; remove the rest with
+`knit design edit <slug> --delete-section <name>`:
 
 - **Overview** — what this is, why it exists. Required from the start.
 - **Goals** / **Non-goals** — the scope boundary. Non-goals earn their
@@ -126,10 +126,9 @@ empty heading is inert, and there is no CLI verb that removes a section:
   and the status silently disappears.
 
 Write a section without opening an editor:
-`knit design edit <slug> --set-section "Goals" --value "<bullets>"` —
-replaces the section's content, or appends the section if it isn't there
-yet, which is how the on-demand sections below get created. Active docs
-only; `Links` / `Comments` are refused.
+`knit design edit <slug> --set-section "Goals" --value "<bullets>"`. It
+appends the section if it isn't there yet — how the on-demand sections
+below get created.
 
 Added on demand, the first time each has content:
 
@@ -169,9 +168,8 @@ If a source (RFC, vendor spec, blog post) informed the design:
 ## Plan as Knit items
 
 The plan side of a design cycle is a **Knit item subtree**, not a
-separate markdown file. Items reference the design via the `design:`
-frontmatter field, set automatically when scaffolding from this
-skill.
+separate markdown file. Its top item references the design via the
+`design:` frontmatter field (see After scaffolding).
 
 **What items track vs what the design tracks.** Items hold the
 *current plan*; the design doc holds plan *history* (see
@@ -226,8 +224,6 @@ case.
 Items carry `effort:` as a string frontmatter field. Convention:
 `XS`, `S`, `M`, `L`, `XL`. No tooling enforcement.
 
-- `knit add` does not take `--effort`. Workflow is:
-  `knit add ... → knit set <id> effort=M`.
 - Set effort on epics, features, and top-level tasks (= phases).
   Leaf subtasks usually don't need it.
 
@@ -260,27 +256,22 @@ bell. One ship cycle, no internal milestones.
 
 ```bash
 # Epic = the design umbrella
-knit add epic "Notification bell"
-knit set <epic-id> effort=M
+knit add epic "Notification bell" --effort M
 
   # Single feature = the whole work
-  knit add feature "In-app notification bell" --parent <epic-id>
-  knit set <feat-id> effort=M
+  knit add feature "In-app notification bell" --parent <epic-id> --effort M
 
     # Phases = top-level tasks under the feature
-    knit add task "Add /notifications API endpoint" --parent <feat-id>
-    knit set <p1-id> effort=S
+    knit add task "Add /notifications API endpoint" --parent <feat-id> --effort S
       # T-numbers = subtasks
       knit add task "Define the notification API schema" --parent <p1-id>
       knit add task "Implement the endpoint handler" --parent <p1-id>
 
-    knit add task "Add BellComponent with polling" --parent <feat-id>
-    knit set <p2-id> effort=M
+    knit add task "Add BellComponent with polling" --parent <feat-id> --effort M
       knit add task "Build the bell component" --parent <p2-id>
       knit add task "Show the unread count badge" --parent <p2-id>
 
-    knit add task "Wire to app shell" --parent <feat-id>
-    knit set <p3-id> effort=S
+    knit add task "Wire to app shell" --parent <feat-id> --effort S
 ```
 
 `knit tree --under <epic-id>` renders:
@@ -305,7 +296,8 @@ features (one per milestone) under the same epic.
 - **Link the design to the plan's top item — once.** Set
   `design: <slug>` on **whatever the top item of this plan is**: the
   epic normally, or the existing feature for the small-design exception
-  above. `knit set <top-id> design=<slug>`.
+  above. `knit add ... --design <slug>` when creating it, else
+  `knit set <top-id> design=<slug>`.
 
   Placement principle — **don't repeat; bind at the top**:
   - One binding, on the top item. `knit context` resolves the design
@@ -525,13 +517,9 @@ linked item subtree since the last session.
 
 When the design has shipped and the linked items are all `done`:
 
-- `knit design archive <slug>` — moves
-  `.knit/designs/<slug>-design.md` →
-  `.knit/designs/completed/<slug>/<slug>-design.md`.
-- `--cycle <n>` to add a cycle suffix (`<slug>/<n>-design.md`) if
-  the design iterates and you're keeping each cycle's snapshot.
-- Markdown links to the doc, and its own relative links, are repointed;
-  `design:<slug>` refs keep resolving to the archive.
+- `knit design archive <slug>`; `design:<slug>` refs keep resolving.
+- `--cycle <n>` adds a cycle suffix if the design iterates and you're
+  keeping each cycle's snapshot.
 - Confirm with the user before archiving, then sweep the design's
   `proposed` ADRs ([`knit`](../knit/SKILL.md) skill > ADR vs design
   `## Design Decisions`). Dropping a design sweeps them too, as

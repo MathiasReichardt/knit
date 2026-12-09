@@ -1,5 +1,7 @@
 using System.Text.Json;
 using Knit.Core.Designs;
+using Knit.Core.Discovery;
+using Knit.Core.Paths;
 using Knit.Core.Result;
 using Knit.WebApi.Contracts;
 using Knit.WebApi.Mapping;
@@ -8,6 +10,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using static Knit.WebApi.ApiProblem;
+using Knit.Core.IO;
 
 namespace Knit.WebApi.Endpoints;
 
@@ -58,8 +61,8 @@ public static class DesignEndpoints
 
         app.MapGet("/api/designs/{slug}", (string slug, HttpResponse res) =>
         {
-            var path = ResolveDesignPath(options.RootPath, slug, out var completed);
-            if (path is null) return Problem(404, "not_found", $"no design '{slug}'");
+            var problem = ResolveDesignPath(options.RootPath, slug, out var path, out var completed);
+            if (problem is not null) return problem;
             var store = new DesignStore(options.RootPath);
             var read = store.ReadPath(path);
             if (read is null) return Problem(500, "unreadable", "failed to read design doc");
@@ -97,8 +100,8 @@ public static class DesignEndpoints
         {
             // Resolve active or archived — archived docs stay editable so a
             // finished design can still be amended in place.
-            var path = ResolveDesignPath(options.RootPath, slug, out var completed);
-            if (path is null) return Problem(404, "not_found", $"no design '{slug}'");
+            var problem = ResolveDesignPath(options.RootPath, slug, out var path, out var completed);
+            if (problem is not null) return problem;
             DesignPatchRequestDto? body;
             try
             {
@@ -128,21 +131,15 @@ public static class DesignEndpoints
 
         app.MapPost("/api/designs/{slug}/archive", async (string slug, HttpRequest req, CancellationToken ct) =>
         {
-            DesignArchiveRequestDto? body = null;
-            if (req.ContentLength is > 0)
-            {
-                try
-                {
-                    body = await JsonSerializer.DeserializeAsync(
-                        req.Body, ApiJsonContext.Default.DesignArchiveRequestDto, ct);
-                }
-                catch (JsonException ex) { return Problem(400, "invalid_json", ex.Message); }
-            }
+            OptionalBody<DesignArchiveRequestDto> read = await OptionalJsonBody.ReadAsync(req, ApiJsonContext.Default.DesignArchiveRequestDto, ct);
+            if (read.Problem is { } problem) return problem;
+            var body = read.Body;
             var cycle = string.IsNullOrWhiteSpace(body?.Cycle) ? slug : body!.Cycle!;
             var oldPath = DesignsLayout.DesignDocPath(options.RootPath, slug);
             var repo = new RepoServices(options);
             var result = DesignArchive.MoveToCompleted(
-                options.RootPath, slug, cycle, new Knit.Data.ProseRefRewriter(repo.Store, options.RootPath));
+                options.RootPath, slug, cycle, new Knit.Data.ProseRefRewriter(repo.Store, options.RootPath),
+                new Knit.Data.KbRefRewriter(repo.Store));
             if (result.IsError) return FromError(result.GetErrorOrDefault()!);
             var v = result.GetValueOrThrow();
             return Results.Json(new DesignArchiveResultDto(
@@ -167,7 +164,7 @@ public static class DesignEndpoints
         // has multiple cycles, the last (ordinal) stem represents it.
         var completedDir = DesignsLayout.CompletedDir(root);
         if (!Directory.Exists(completedDir)) yield break;
-        foreach (var dir in Directory.EnumerateDirectories(completedDir)
+        foreach (var dir in KnitDirectory.EnumerateDirectories(completedDir)
                      .OrderBy(p => p, StringComparer.Ordinal))
         {
             var slug = Path.GetFileName(dir);
@@ -177,14 +174,25 @@ public static class DesignEndpoints
         }
     }
 
-    private static string? ResolveDesignPath(string root, string slug, out bool completed)
+    private static IResult? ResolveDesignPath(string root, string slug, out string path, out bool completed)
     {
+        path = "";
         completed = false;
+        if (!PathSegments.IsName(slug)) return Problem(400, "invalid_slug", $"invalid design slug '{slug}'");
         var active = DesignsLayout.DesignDocPath(root, slug);
-        if (File.Exists(active)) return active;
-        var arch = DesignsLayout.CompletedDesignDocs(root, slug);
-        if (arch.Count > 0) { completed = true; return arch[^1]; }
-        return null;
+        if (File.Exists(active)) path = active;
+        else
+        {
+            var arch = DesignsLayout.CompletedDesignDocs(root, slug);
+            if (arch.Count == 0) return Problem(404, "not_found", $"no design '{slug}'");
+            completed = true;
+            path = arch[^1];
+        }
+        // A link committed under .knit/ would redirect the read / write outside the repo.
+        var knitDir = Path.GetFullPath(RepoDiscovery.KnitDir(root));
+        return PathContainment.HasSymlinkBelow(knitDir, Path.GetFullPath(path))
+            ? Problem(400, "invalid_path", $"design '{slug}' resolves through a symlink")
+            : null;
     }
 
     private static DesignDto ToDto(string root, string slug, string path, bool completed,

@@ -41,7 +41,7 @@ public static class SearchCommand
             {
                 if (h.Kind == SearchKind.Item)
                 {
-                    var item = ctx.Store.Read(h.Id);
+                    var item = ctx.Store.TryRead(h.Id);
                     if (item is null) continue;
                     hits.Add(new JsonSearchHit(
                         "item", item.Id, item.Type.ToWire(), item.State.ToWire(),

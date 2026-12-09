@@ -19,13 +19,15 @@ public sealed record MountShadow(MountSource Source, string DeclaredPath);
 /// False when the declared value is an absolute path: it still resolves here,
 /// but a committed config carrying it breaks on every other machine.
 /// </param>
+/// <param name="Refused">Why a committed value is not used, or null; such a mount never resolves.</param>
 public sealed record MountInfo(
     string Name,
     string DeclaredPath,
     string EffectivePath,
     MountSource Source,
     bool Resolves,
-    bool Portable)
+    bool Portable,
+    string? Refused = null)
 {
     /// <summary>
     /// Same-named declarations this one wins over, lowest layer first.
@@ -131,8 +133,64 @@ public static class MountResolver
     }
 
     public static MountInfo Describe(string root, string name, string declaredPath, MountSource source)
+        => source == MountSource.Repo && CommittedRefusal(root, declaredPath) is { } refused
+            ? new MountInfo(name, declaredPath, declaredPath, source, Resolves: false, Portable: false, refused)
+            : Resolve(root, name, declaredPath, source);
+
+    /// <summary>
+    /// Why the committed <c>config.json</c> may not declare this mount, or null.
+    /// That file is repo content, and the unauthenticated API serves files
+    /// inside any mount: an absolute, <c>~</c> or ancestor-of-the-repo path
+    /// there would open the user's home to whatever the repo committed. The
+    /// same path is fine from <c>config.local.json</c> or the user config.
+    /// </summary>
+    public static string? CommittedRefusal(string root, string declaredPath)
+    {
+        const string elsewhere = " — declare it with `knit mount add <name> <path> --local` or `--global`";
+        if (NetworkPath.Is(declaredPath)) return "a network path in the committed config is never opened" + elsewhere;
+        if (IsGlobalMountPath(declaredPath)) return "the committed config takes repo-relative mount paths only" + elsewhere;
+        try
+        {
+            var rootFull = Path.TrimEndingDirectorySeparator(Path.GetFullPath(root));
+            var effective = Path.TrimEndingDirectorySeparator(Path.GetFullPath(Path.Combine(rootFull, declaredPath)));
+            return PathContainment.IsContained(effective, rootFull)
+                ? "a committed mount may not contain the repo itself" + elsewhere
+                : null;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    // The effective config already holds no refused mount from the committed
+    // layer (ConfigLoader drops them), so one that is left came from the user.
+    private static MountInfo DescribeEffective(string root, string name, string declaredPath)
+        => Resolve(root, name, declaredPath, MountSource.Repo);
+
+    /// <summary>
+    /// Why this value resolves differently on another OS, or null. A warning,
+    /// never a refusal: a Linux-only team may mean a folder named <c>C:</c>.
+    /// A <c>\</c> matters only in the committed config, the one file every OS reads.
+    /// </summary>
+    public static string? OsSpecific(string declaredPath, MountSource source)
+    {
+        if (!OperatingSystem.IsWindows() && LooksWindowsRooted(declaredPath))
+            return "looks like a Windows absolute path — here it resolves as a relative path";
+        if (source == MountSource.Repo && declaredPath.Contains('\\'))
+            return "`\\` separates folders on Windows only — use `/`";
+        return null;
+    }
+
+    private static bool LooksWindowsRooted(string path) =>
+        path.Length >= 2 && (
+            (char.IsAsciiLetter(path[0]) && path[1] == ':')
+            || (path[0] is '\\' or '/' && path[1] is '\\' or '/'));
+
+    private static MountInfo Resolve(string root, string name, string declaredPath, MountSource source)
     {
         var rooted = IsGlobalMountPath(declaredPath);
+        var portable = !rooted && OsSpecific(declaredPath, source) is null;
         string effective;
         try
         {
@@ -142,9 +200,9 @@ public static class MountResolver
         }
         catch
         {
-            return new MountInfo(name, declaredPath, declaredPath, source, Resolves: false, Portable: !rooted);
+            return new MountInfo(name, declaredPath, declaredPath, source, Resolves: false, portable);
         }
-        return new MountInfo(name, declaredPath, effective, source, Directory.Exists(effective), Portable: !rooted);
+        return new MountInfo(name, declaredPath, effective, source, Directory.Exists(effective), portable);
     }
 
     /// <summary>
@@ -167,7 +225,7 @@ public static class MountResolver
             error = $"unknown mount '{name}' — declare it with `knit mount add {name} <path>`";
             return false;
         }
-        var info = Describe(root, name, declared, MountSource.Repo);
+        var info = DescribeEffective(root, name, declared);
         if (!info.Resolves)
         {
             error = $"mount '{name}' unresolved";
@@ -252,7 +310,7 @@ public static class MountResolver
         if (effective?.Mounts is null) return [];
         return effective.Mounts
             .Where(kv => IsValidName(kv.Key))
-            .Select(kv => Describe(root, kv.Key, kv.Value, MountSource.Repo))
+            .Select(kv => DescribeEffective(root, kv.Key, kv.Value))
             .Where(m => PathContainment.IsContained(m.EffectivePath, fullPath))
             .OrderBy(m => m.Name, StringComparer.Ordinal)
             .ToList();
