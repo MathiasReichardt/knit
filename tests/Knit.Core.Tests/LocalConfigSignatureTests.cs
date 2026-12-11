@@ -10,6 +10,7 @@ namespace Knit.Core.Tests;
 /// or an archive can carry the file, and it would otherwise redirect the root,
 /// mount the user's home or open a network share as them.
 /// </summary>
+[Collection(nameof(KnitRootEnvCollection))]
 public class LocalConfigSignatureTests : IDisposable
 {
     private readonly string _base = Path.Combine(Path.GetTempPath(), "knit-sig-" + Guid.NewGuid().ToString("N"));

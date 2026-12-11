@@ -6,6 +6,8 @@ import { api, ApiError, qk } from '../api/client'
 import { kbApi, kbQk, type KbBucket } from '../api/kb'
 import { designsApi, designsQk } from '../api/designs'
 import { classifyRef, isLinkRef } from '../lib/jumpRef'
+import { parseQuoteRef } from '../lib/quoteRef'
+import { useQuoteIntent } from '../stores/quoteIntent'
 import { isPastedLink, resolvePastedLink } from '../lib/shareLink'
 import { shareApi, shareQk } from '../api/share'
 import { followLink } from '../lib/linkCheck'
@@ -23,7 +25,8 @@ import { RowLink } from './RowLink'
 // id / short-id prefix. Matches by id, ref or title show as you type; Enter
 // takes the highlighted one. With none, the typed ref is confirmed against the
 // server (the same probe a markdown link click makes) before navigating — a
-// miss toasts instead of routing into a 404.
+// miss toasts instead of routing into a 404. A quote ref opens its section and
+// highlights the passage.
 export function JumpToRef() {
   const open = useDialogs((s) => s.jumpOpen)
   const close = useDialogs((s) => s.closeJump)
@@ -95,8 +98,8 @@ function JumpBody({ onClose }: { onClose: () => void }) {
 
   // A section ref, or a ref the item / KB / design lookups below don't take
   // (`item:`, `project:`, a `.knit/…` path), goes the way a body link does.
-  const followRef = (newTab: boolean) => {
-    const ref = value.trim()
+  const followRef = (input: string, newTab: boolean) => {
+    const ref = input.trim()
     const t = resolveLink('', ref)
     if (newTab) {
       const target = navTarget(t)
@@ -132,16 +135,16 @@ function JumpBody({ onClose }: { onClose: () => void }) {
     void followLink(t, r.path, { navigate: (to) => navigate(to as never), toast })
   }
 
-  const resolve = async (newTab: boolean) => {
-    if (isPastedLink(value)) {
+  const resolve = async (newTab: boolean, input = value) => {
+    if (isPastedLink(input)) {
       await followPasted(newTab)
       return
     }
-    if (isLinkRef(value)) {
-      followRef(newTab)
+    if (isLinkRef(input)) {
+      followRef(input, newTab)
       return
     }
-    const target = classifyRef(value)
+    const target = classifyRef(input)
     if (!target || busy) return
     setBusy(true)
     try {
@@ -161,22 +164,34 @@ function JumpBody({ onClose }: { onClose: () => void }) {
         else goItem(item.id)
       }
     } catch (e) {
-      if (e instanceof ApiError && e.status === 404) toast('error', `Ref not found: ${value.trim()}`)
+      useQuoteIntent.getState().consume()
+      if (e instanceof ApiError && e.status === 404) toast('error', `Ref not found: ${input.trim()}`)
       else toast('error', `Lookup failed: ${e instanceof Error ? e.message : String(e)}`)
     } finally {
       setBusy(false)
     }
   }
 
+  // The highlight travels in memory, so a new tab opens just the section.
+  const quote = parseQuoteRef(value)
+  const jumpQuote = (newTab: boolean) => {
+    if (!quote) return
+    if (!newTab) useQuoteIntent.getState().request(quote)
+    void resolve(newTab, quote.section ? `${quote.doc}#${quote.section}` : quote.doc)
+  }
+  const takesMatch = highlighted && !quote && !isLinkRef(value) && !isPastedLink(value)
+
   const submit = () => {
-    if (highlighted && !isLinkRef(value) && !isPastedLink(value)) pick(highlighted)
+    if (quote) jumpQuote(false)
+    else if (takesMatch) pick(highlighted)
     else void resolve(false)
   }
 
   const onInputKey = (e: React.KeyboardEvent) => {
     if (isNewTabKey(e)) {
       e.preventDefault()
-      if (highlighted && !isLinkRef(value) && !isPastedLink(value)) openInNewTab(matchTarget(highlighted))
+      if (quote) jumpQuote(true)
+      else if (takesMatch) openInNewTab(matchTarget(highlighted))
       else void resolve(true)
       return
     }

@@ -13,6 +13,9 @@ own — their changes stay under [Unreleased] until the stable release.
   scrolls back to its first line, in the markdown editor too; Ctrl+Home (Cmd+Home or Cmd+↑ on a Mac) does the same.
 - `knit web`: jumping to an item the items filter or lens hides now pins it at the bottom of the tree / list under
   "Not in current view", with its parents as clickable links; once the filter matches it, it shows in place.
+- `knit web`: selecting text in a rendered item, KB entry, design or project doc shows a button that copies a quote
+  ref — the section ref plus the passage, e.g. `doc:auth#limits "⟦tokens expire after 1 h⟧"` — to point an agent at it.
+  Pasted into the jump box (`g r`), a quote ref opens the doc and highlights the passage.
 
 ### Changed
 
@@ -21,6 +24,10 @@ own — their changes stay under [Unreleased] until the stable release.
 
 - `knit web`: in a narrow pane a details-header title is no longer cut off to make room for the actions — they move
   to a second line, and the title wraps onto up to two lines. Hovering a title in a header or a tree row shows it in full.
+
+### Security
+
+- The binaries are built on .NET 10.0.16 (was 10.0.15), which carries the December 2026 .NET security update.
 
 ## [0.12.0] - 2026-12-09
 

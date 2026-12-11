@@ -13,9 +13,13 @@ import { replaceFence, splitChunks } from '../mermaid/fence'
 import { MermaidBlock } from '../mermaid/MermaidBlock'
 import { SvgFileBlock } from './SvgFileBlock'
 import { ImageOverlay } from './ImageOverlay'
+import { QuoteRefButton } from './QuoteRefButton'
 import { mermaidThemeVariables } from '../lib/mermaidTheme'
 import { activeHeadingId, holdHeading, holdLine, landingReady, scrollParent, type Landing } from '../lib/editPlace'
 import { flashIn } from '../lib/headingFlash'
+import { resolveQuote } from '../lib/quoteRef'
+import { clearHighlightOf, keepPainted } from '../lib/searchHighlight'
+import { useQuoteIntent } from '../stores/quoteIntent'
 
 interface MarkdownRenderProps {
   body: string
@@ -48,7 +52,8 @@ interface MarkdownRenderProps {
    * The body's canonical ref (`item:<id>`, `design:<slug>`, …) or, where it
    * has none, its repo-relative `.knit/…` path. Clicking a mermaid diagram
    * copies a pointer to the clicked element, prefixed with this; each h2/h3
-   * gets a hover button copying `<docRef>#<anchor>`.
+   * gets a hover button copying `<docRef>#<anchor>`, and a text selection a
+   * button copying a quote ref.
    */
   docRef?: string
   /**
@@ -188,6 +193,11 @@ export function MarkdownRender({
     if (!trackSection || !root || !hash) return
     const key = `${docRef}#${hash}`
     if (landedRef.current === key) return
+    // A quote ref lands on its passage, not the heading.
+    if (useQuoteIntent.getState().intent?.doc === docRef) {
+      landedRef.current = key
+      return
+    }
     if (scrolledHashRef.current === hash) {
       landedRef.current = key
       return
@@ -203,6 +213,35 @@ export function MarkdownRender({
     }
     return holdHeading(root, heading, () => {})
   }, [trackSection, hash, htmls, docRef, landing])
+  const quoteIntent = useQuoteIntent((s) => s.intent)
+  useEffect(() => {
+    const root = rootRef.current
+    if (!trackSection || !root || !quoteIntent || quoteIntent.doc !== docRef) return
+    // Within the same doc the intent arrives before the jump to its section.
+    if (quoteIntent.section && hash !== quoteIntent.section) return
+    useQuoteIntent.getState().consume()
+    const { ranges, status } = resolveQuote(root, quoteIntent)
+    const heading = quoteIntent.section ? root.querySelector<HTMLElement>(`#${CSS.escape(quoteIntent.section)}`) : null
+    const flashSection = () => {
+      if (!heading) return
+      heading.scrollIntoView({ block: 'start' })
+      flashIn(root, `#${CSS.escape(heading.id)}`)
+    }
+    if (status === 'missing') {
+      flashSection()
+      toast('error', 'Quoted text not found')
+      return
+    }
+    if (keepPainted(root, quoteIntent.quote.selection, () => resolveQuote(root, quoteIntent).ranges) < 0) flashSection()
+    else ranges[0]!.startContainer.parentElement?.scrollIntoView({ block: 'center' })
+    if (status === 'ambiguous') toast('info', `${ranges.length} matches — ambiguous`)
+  }, [trackSection, quoteIntent, docRef, hash, htmls, toast])
+  useEffect(() => {
+    const root = rootRef.current
+    return () => {
+      if (root) clearHighlightOf(root)
+    }
+  }, [])
   useEffect(() => {
     const root = rootRef.current
     if (!trackSection || !root) return
@@ -374,6 +413,7 @@ export function MarkdownRender({
         ),
       )}
       {zoomed && <ImageOverlay src={zoomed.src} alt={zoomed.alt} onClose={closeZoomed} />}
+      {docRef && <QuoteRefButton rootRef={rootRef} docRef={docRef} />}
     </div>
   )
 }

@@ -46,7 +46,7 @@ const ACCENTS: Record<string, string> = {
   ý: 'y', ÿ: 'y',
 }
 
-function fold(s: string): string {
+export function fold(s: string): string {
   let out = ''
   for (let i = 0; i < s.length; i++) {
     const lower = s[i]!.toLowerCase()
@@ -124,7 +124,7 @@ function mergeRanges(ranges: [number, number][]): [number, number][] {
 // We watch the region and re-run the match after each such re-render. Only one
 // highlight is ever active (a single global registry entry), so module-level
 // singleton state is correct.
-let keepAlive: { obs: MutationObserver } | null = null
+let keepAlive: { obs: MutationObserver; region: HTMLElement } | null = null
 
 // Active-highlight state surfaced to the UI for an explicit "clear" affordance.
 // The lib stays React-free; the chip subscribes via
@@ -156,8 +156,8 @@ export function highlightQuery(): string {
   return activeQuery
 }
 
-// Clear only the painted ranges, not the keepalive observer — called by
-// highlightMatches on every (re-)paint, so it must not tear down its own
+// Clear only the painted ranges, not the keepalive observer — called on
+// every (re-)paint, so it must not tear down its own
 // re-apply loop.
 function clearPaint(): void {
   registry()?.delete(HL_NAME)
@@ -173,51 +173,65 @@ export function clearSearchHighlight(): void {
   setActive(false)
 }
 
+/** Drop the active highlight if `region` painted it — its view unmounting. */
+export function clearHighlightOf(region: HTMLElement): void {
+  if (keepAlive?.region === region) clearSearchHighlight()
+}
+
 /**
  * Paint the query matches in `region` and keep them painted across re-renders.
- * Returns the initial match count (see highlightMatches). When the
+ * Returns the initial match count. When the
  * API is unavailable (-1) or nothing matched (0) no observer is installed — the
  * caller's region flash already owns that case. The highlight persists until
  * `clearSearchHighlight()` (pane unmount, or an explicit clear).
  */
 export function paintAndKeep(region: HTMLElement, query: string): number {
+  return keepPainted(region, query, () => queryRanges(region, query))
+}
+
+/**
+ * Paint the ranges `find` returns and keep them painted across re-renders of
+ * `region`, labelled `label` in the clear chip. Returns the initial count, -1
+ * where the highlight API is unavailable.
+ */
+export function keepPainted(region: HTMLElement, label: string, find: () => Range[]): number {
   // Replace any prior keepalive — a new jump supersedes the old highlight.
   if (keepAlive) {
     keepAlive.obs.disconnect()
     keepAlive = null
   }
-  const count = highlightMatches(region, query, false)
-  if (count <= 0) {
+  if (!SUPPORTED) {
     setActive(false)
-    return count
+    return -1
+  }
+  const count = paint(find())
+  if (count === 0) {
+    setActive(false)
+    return 0
   }
 
-  // Re-running highlightMatches paints out-of-band (no DOM mutation), so it
-  // can't re-trigger this observer — no feedback loop.
+  // Re-painting is out-of-band (no DOM mutation), so it can't re-trigger this
+  // observer — no feedback loop.
   const obs = new MutationObserver(() => {
-    highlightMatches(region, query, false)
+    paint(find())
   })
   obs.observe(region, { childList: true, subtree: true, characterData: true })
-  keepAlive = { obs }
-  setActive(true, query)
+  keepAlive = { obs, region }
+  setActive(true, label)
   return count
 }
 
-/**
- * Highlight every word-start match of `query` within `root` and return the
- * match count. Returns -1 when the highlight API is unavailable, 0 when
- * supported but nothing matched. When `scrollToFirst` is true the first match
- * is scrolled into view; pass false when a section flash owns the scroll.
- */
-export function highlightMatches(root: HTMLElement, query: string, scrollToFirst = true): number {
-  if (!SUPPORTED) return -1
+function paint(ranges: Range[]): number {
   clearPaint()
-  const tokens = tokenize(query)
-  if (tokens.length === 0) return 0
+  if (ranges.length > 0) registry()!.set(HL_NAME, new HighlightCtor!(...ranges))
+  return ranges.length
+}
 
+function queryRanges(root: HTMLElement, query: string): Range[] {
+  const tokens = tokenize(query)
+  if (tokens.length === 0) return []
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
   const ranges: Range[] = []
-  let first: Range | null = null
   let node: Node | null
   while ((node = walker.nextNode())) {
     const tag = node.parentElement?.tagName
@@ -229,12 +243,7 @@ export function highlightMatches(root: HTMLElement, query: string, scrollToFirst
       range.setStart(node, start)
       range.setEnd(node, end)
       ranges.push(range)
-      first ??= range
     }
   }
-  if (ranges.length === 0) return 0
-
-  registry()!.set(HL_NAME, new HighlightCtor!(...ranges))
-  if (scrollToFirst) first?.startContainer.parentElement?.scrollIntoView({ behavior: 'smooth', block: 'center' })
-  return ranges.length
+  return ranges
 }

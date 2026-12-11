@@ -719,6 +719,16 @@ recently mounted doc answers. Ctrl+O fires from a text field too; Ctrl+Home ther
   overridable); Ctrl+Shift+O / Ctrl+Shift+T (browser-reserved: bookmarks, reopen tab); Alt+O / Alt+T (Option types
   on a Mac; Alt+T opens Firefox's Tools menu); `Home` (the open outline's first-section key).
 
+### A quote ref is the section ref plus the rendered passage, never stored
+`<ref>#<anchor> "before⟦selection⟧after"`, plus `(column "<header>")` for one table cell. Context words only until the
+quote is unique in the section's span; matched with case, diacritics and whitespace folded. The jump box opens the
+section and highlights the passage; no match flashes the section, several highlight all, each with a toast.
+- **Why:** the agent reads the section with `knit ref show`, so the ref needs no new address space; rendered text is
+  what the reader selected and the highlight can find again. It lives as long as the chat, so nothing keeps it valid.
+- **Rejected:** URL text fragments (`#:~:text=`; browsers strip them from `location.hash`, unreadable in chat);
+  `path:line` (the SPA has no source positions, lines drift, a table is one token); a `>` separator (redirects when
+  pasted into a shell); taking the first match of an ambiguous quote.
+
 ## Build & packaging
 
 ### One binary: the SPA is embedded in the CLI, guarded by a publish-time size budget
