@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
+    <PackageReference Include="FunicularSwitch" Version="8.0.0" />
     <ProjectReference Include="..\Knit.Core\Knit.Core.csproj" />
   </ItemGroup>
 </Project>

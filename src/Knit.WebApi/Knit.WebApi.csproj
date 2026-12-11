@@ -6,6 +6,7 @@
     <SpaSourceDir>$(MSBuildThisFileDirectory)..\Knit.Web</SpaSourceDir>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="FunicularSwitch" Version="8.0.0" />
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <PackageReference Include="Microsoft.Extensions.FileProviders.Embedded" Version="10.0.16" />
     <PackageReference Include="System.IO.Hashing" Version="10.0.16" />
