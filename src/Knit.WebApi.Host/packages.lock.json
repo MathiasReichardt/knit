@@ -22,16 +22,16 @@
       },
       "FunicularSwitch": {
         "type": "Transitive",
-        "resolved": "6.5.0",
-        "contentHash": "6+FUPiwd6cT0KcpH99zsFpSAM1lvXOoYsSKpp9F0ELf4N2lwYyYgn9yt/3sHsrMB4hvddUzNY6+aYI7h5MzokA==",
+        "resolved": "8.0.0",
+        "contentHash": "chlsJTvn8Y7f+hnACuGj5NYIlItjjSdjVKqQ5JdAgEef2r2smyhxsOrQ/DRYc21qYr6IIUqowD/Ay01QjawMKg==",
         "dependencies": {
-          "FunicularSwitch.Analyzers": "1.0.0"
+          "FunicularSwitch.Analyzers": "2.0.0"
         }
       },
       "FunicularSwitch.Analyzers": {
         "type": "Transitive",
-        "resolved": "1.0.0",
-        "contentHash": "rMG/91ok9kvQi1AS7hncJWx1cghMsm0Cz2hYsiNr2JXv5FNI6Rrppn6OLkTMVjjbfHjiKjr8aHlg7Op474UE/g=="
+        "resolved": "2.0.0",
+        "contentHash": "I34d2ziDv5esFA4CHvRJf7JY/EsjiY2PJUrXQuSgefm0GFxVxhCr0jq5Qq5kRmmB8Vvo4i5kf6bZ/BMiYJgZTA=="
       },
       "Microsoft.Extensions.FileProviders.Abstractions": {
         "type": "Transitive",
@@ -62,18 +62,20 @@
       "knit.core": {
         "type": "Project",
         "dependencies": {
-          "FunicularSwitch": "[6.5.0, )"
+          "FunicularSwitch": "[8.0.0, )"
         }
       },
       "knit.data": {
         "type": "Project",
         "dependencies": {
+          "FunicularSwitch": "[8.0.0, )",
           "Knit.Core": "[1.0.0, )"
         }
       },
       "knit.webapi": {
         "type": "Project",
         "dependencies": {
+          "FunicularSwitch": "[8.0.0, )",
           "Knit.Core": "[1.0.0, )",
           "Knit.Data": "[1.0.0, )",
           "Microsoft.Extensions.FileProviders.Embedded": "[10.0.16, )",
@@ -81,20 +83,20 @@
         }
       }
     },
-    "net10.0/win-x64": {
+    "net10.0/linux-x64": {
       "Microsoft.DotNet.ILCompiler": {
         "type": "Direct",
         "requested": "[10.0.16, )",
         "resolved": "10.0.16",
         "contentHash": "O8+/xiJoOgR94cpaIfSdEITpP8l2p2etdFdU1i86FEOTN5/ra1wpjRShV5ZTSLfOeDKlWxGUw7SZ+oCXYDZ/aA==",
         "dependencies": {
-          "runtime.win-x64.Microsoft.DotNet.ILCompiler": "10.0.16"
+          "runtime.linux-x64.Microsoft.DotNet.ILCompiler": "10.0.16"
         }
       },
-      "runtime.win-x64.Microsoft.DotNet.ILCompiler": {
+      "runtime.linux-x64.Microsoft.DotNet.ILCompiler": {
         "type": "Transitive",
         "resolved": "10.0.16",
-        "contentHash": "QxKbuKGMVnnpvq+jnuCTAaXqS49D1cLi4trdrYeeYKrjOOIy4Dzk2BSYpFfXo3gp6wz82nTkE7BjFQ3KBszqUA=="
+        "contentHash": "HZDFJFmqu0yDankHU23o/qepDztPWjm0N0GUYeVMHvCncwACUe754MRNF1k4+Wh3PmZSYdyZXARjtBXhvC3hkA=="
       }
     }
   }
