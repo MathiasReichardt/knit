@@ -15,6 +15,7 @@ own — their changes stay under [Unreleased] until the stable release.
   "Not in current view", with its parents as clickable links; once the filter matches it, it shows in place.
 - `knit web`: selecting text in a rendered item, KB entry, design or project doc shows a button that copies a quote
   ref — the section ref plus the passage, e.g. `doc:auth#limits "⟦tokens expire after 1 h⟧"` — to point an agent at it.
+  Pasted into the jump box (`g r`), a quote ref opens the doc and highlights the passage.
 
 ### Changed
 
