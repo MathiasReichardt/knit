@@ -10,6 +10,7 @@ namespace Knit.Core.Tests;
 /// must stop at the git boundary, and a set-but-unresolvable override must be
 /// distinguishable from finding nothing.
 /// </summary>
+[Collection(nameof(KnitRootEnvCollection))]
 public class RootDiscoveryTests : IDisposable
 {
     private readonly string _base;
