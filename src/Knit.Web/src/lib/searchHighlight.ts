@@ -46,7 +46,7 @@ const ACCENTS: Record<string, string> = {
   ý: 'y', ÿ: 'y',
 }
 
-function fold(s: string): string {
+export function fold(s: string): string {
   let out = ''
   for (let i = 0; i < s.length; i++) {
     const lower = s[i]!.toLowerCase()

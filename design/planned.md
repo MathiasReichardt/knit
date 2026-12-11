@@ -86,14 +86,29 @@ item:<id>#matrix "bob dev ⟦yes⟧" (column "Admin")
   build a second highlighter.
 - Where the Highlight API can't paint (SVG / Mermaid text, older engines):
   the existing region flash.
+- **One highlight at a time:** a quote jump replaces any search highlight; the
+  existing chip shows the quote and clears it.
+- **Context words are read block-aware:** a separator at every block / cell
+  boundary, so neighbouring cells or list items don't fuse into one word
+  (`bobdev`). Matching ignores it; the agent reads it. jsdom has no
+  `innerText`, so this is its own helper.
+- **Test seam:** `resolveQuote(root, ref) → { ranges, status }` is pure DOM
+  and runs in jsdom; painting and flashing stay outside it.
 
 ### Surface
 
 - **Copy:** a floating icon button at a non-empty selection inside a rendered
   doc body (read mode only; the editor has no rendered DOM), lucide icon with
-  `title` + `aria-label`, toast on copy.
+  `title` + `aria-label`, toast on copy. No button for a selection inside an
+  `svg` (Mermaid): it can't be matched back.
 - **Jump box:** accepts the quote ref; the part before the quote takes the
-  existing ref path unchanged.
+  existing ref path unchanged. The quote travels in a small `quoteIntent`
+  store (`{ docRef, quote, nonce }`) consumed by `MarkdownRender`'s hash
+  arrival — the one place that serves all four doc kinds and knows the
+  section. Not `jumpIntent`: that is search's, and has no project docs.
+- **Slices:** (1) copy button + shared matcher + skill sentence — useful
+  alone, the agent reads the passage via `knit ref show`; (2) the jump box
+  side.
 - **Skill:** one sentence in the `knit` skill > Sections: what the form means
   and that `knit ref show <ref>#<anchor>` reads the passage's section. The CLI
   itself doesn't parse it.

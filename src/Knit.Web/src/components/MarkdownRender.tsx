@@ -13,6 +13,7 @@ import { replaceFence, splitChunks } from '../mermaid/fence'
 import { MermaidBlock } from '../mermaid/MermaidBlock'
 import { SvgFileBlock } from './SvgFileBlock'
 import { ImageOverlay } from './ImageOverlay'
+import { QuoteRefButton } from './QuoteRefButton'
 import { mermaidThemeVariables } from '../lib/mermaidTheme'
 import { activeHeadingId, holdHeading, holdLine, landingReady, scrollParent, type Landing } from '../lib/editPlace'
 import { flashIn } from '../lib/headingFlash'
@@ -48,7 +49,8 @@ interface MarkdownRenderProps {
    * The body's canonical ref (`item:<id>`, `design:<slug>`, …) or, where it
    * has none, its repo-relative `.knit/…` path. Clicking a mermaid diagram
    * copies a pointer to the clicked element, prefixed with this; each h2/h3
-   * gets a hover button copying `<docRef>#<anchor>`.
+   * gets a hover button copying `<docRef>#<anchor>`, and a text selection a
+   * button copying a quote ref.
    */
   docRef?: string
   /**
@@ -374,6 +376,7 @@ export function MarkdownRender({
         ),
       )}
       {zoomed && <ImageOverlay src={zoomed.src} alt={zoomed.alt} onClose={closeZoomed} />}
+      {docRef && <QuoteRefButton rootRef={rootRef} docRef={docRef} />}
     </div>
   )
 }

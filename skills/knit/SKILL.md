@@ -426,6 +426,9 @@ ref (milestone, non-readme project doc) uses its `.knit/…` path:
   when a same-named heading is added above.
 - Renaming a doc keeps the `#…`. After renaming a heading, grep the old ref and
   update the referrers in the same change.
+- A pasted `<ref>#<anchor> "…⟦text⟧…"` (from `knit web`) points at a passage:
+  `⟦…⟧` is the selection, the words around it context to find it. Read it in
+  `knit ref show <ref>#<anchor>`. Never write one into a doc.
 
 ### Doc folders (KB, designs, projects)
 

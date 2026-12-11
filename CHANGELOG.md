@@ -13,6 +13,8 @@ own — their changes stay under [Unreleased] until the stable release.
   scrolls back to its first line, in the markdown editor too; Ctrl+Home (Cmd+Home or Cmd+↑ on a Mac) does the same.
 - `knit web`: jumping to an item the items filter or lens hides now pins it at the bottom of the tree / list under
   "Not in current view", with its parents as clickable links; once the filter matches it, it shows in place.
+- `knit web`: selecting text in a rendered item, KB entry, design or project doc shows a button that copies a quote
+  ref — the section ref plus the passage, e.g. `doc:auth#limits "⟦tokens expire after 1 h⟧"` — to point an agent at it.
 
 ### Changed
 
