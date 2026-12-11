@@ -24,6 +24,10 @@ own — their changes stay under [Unreleased] until the stable release.
 - `knit web`: in a narrow pane a details-header title is no longer cut off to make room for the actions — they move
   to a second line, and the title wraps onto up to two lines. Hovering a title in a header or a tree row shows it in full.
 
+### Security
+
+- The binaries are built on .NET 10.0.16 (was 10.0.15), which carries the December 2026 .NET security update.
+
 ## [0.12.0] - 2026-12-09
 
 ### Added
