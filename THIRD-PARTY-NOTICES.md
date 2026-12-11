@@ -50,13 +50,13 @@ with the executable rather than depending on this repo.
 |---|---|---|---|---|
 | FunicularSwitch | 6.5.0 | MIT | bluehands GmbH & Co.mmunication KG | https://github.com/bluehands/Funicular-Switch |
 | FunicularSwitch.Analyzers | 1.0.0 | MIT | bluehands GmbH & Co.mmunication KG | https://github.com/bluehands/Funicular-Switch |
-| Microsoft.Extensions.FileProviders.Abstractions | 10.0.15 | MIT | © Microsoft Corporation. All rights reserved. | https://dot.net/ |
-| Microsoft.Extensions.FileProviders.Embedded | 10.0.15 | MIT | © Microsoft Corporation. All rights reserved. | https://asp.net/ |
-| Microsoft.Extensions.Primitives | 10.0.15 | MIT | © Microsoft Corporation. All rights reserved. | https://dot.net/ |
+| Microsoft.Extensions.FileProviders.Abstractions | 10.0.16 | MIT | © Microsoft Corporation. All rights reserved. | https://dot.net/ |
+| Microsoft.Extensions.FileProviders.Embedded | 10.0.16 | MIT | © Microsoft Corporation. All rights reserved. | https://asp.net/ |
+| Microsoft.Extensions.Primitives | 10.0.16 | MIT | © Microsoft Corporation. All rights reserved. | https://dot.net/ |
 | Spectre.Console | 0.57.2 | MIT | Patrik Svensson, Phil Scott, Nils Andresen, Cédric Luthi | https://github.com/spectreconsole/spectre.console |
 | Spectre.Console.Ansi | 0.57.2 | MIT | Patrik Svensson, Phil Scott, Nils Andresen, Cédric Luthi | https://github.com/spectreconsole/spectre.console |
 | System.CommandLine | 2.0.15 | MIT | © Microsoft Corporation. All rights reserved. | https://github.com/dotnet/command-line-api |
-| System.IO.Hashing | 10.0.15 | MIT | © Microsoft Corporation. All rights reserved. | https://dot.net/ |
+| System.IO.Hashing | 10.0.16 | MIT | © Microsoft Corporation. All rights reserved. | https://dot.net/ |
 
 Total: 9 packages.
 

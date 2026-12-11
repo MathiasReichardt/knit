@@ -7,6 +7,8 @@ own — their changes stay under [Unreleased] until the stable release.
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-11
+
 ### Added
 
 - `knit web`: a "Top of the doc" button above the outline rail of an item, KB entry, design, milestone or project doc
@@ -21,7 +23,6 @@ own — their changes stay under [Unreleased] until the stable release.
 
 - `knit web`: the outline opens with Ctrl+O (Cmd+O on a Mac), in the rendered doc and the markdown editor alike;
   `o`, Ctrl+Shift+O and Alt+O no longer open it.
-
 - `knit web`: in a narrow pane a details-header title is no longer cut off to make room for the actions — they move
   to a second line, and the title wraps onto up to two lines. Hovering a title in a header or a tree row shows it in full.
 
@@ -36,5 +37,6 @@ own — their changes stay under [Unreleased] until the stable release.
 - First release: prebuilt binaries for Windows, Linux and macOS, with
   `SHA256SUMS` to verify a download — see [INSTALL.md](INSTALL.md).
 
-[Unreleased]: https://github.com/MathiasReichardt/knit/compare/v0.12.0...HEAD
+[Unreleased]: https://github.com/MathiasReichardt/knit/compare/v0.13.0...HEAD
+[0.13.0]: https://github.com/MathiasReichardt/knit/compare/v0.12.0...v0.13.0
 [0.12.0]: https://github.com/MathiasReichardt/knit/releases/tag/v0.12.0
